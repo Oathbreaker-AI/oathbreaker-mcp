@@ -18,8 +18,15 @@ Calls use your Oathbreaker API key and are charged to your prepaid credit at the
 | `ask` | Sends a prompt (with an optional system prompt) to one model and returns the answer, the model used, the tokens and the cost at list price. Options: `model`, `reasoning_effort` (`low`, `high`, `max`), `max_tokens`, `temperature`, `include_reasoning`. | Standard token rates |
 | `list_models` | Lists model IDs, prices per million tokens, output limits and what each model is good for. Works without a key. | Free |
 | `get_balance` | Shows available credit and any credit held for answers still running. | Free |
+| `quote_abliteration` | Prices an Oathburn Cloud job: abliterate a public Hugging Face model (removing refusals, slop or sycophancy) on Oathbreaker's GPUs. Returns a quote ID, fixed price, time estimate and anything that would block it. | Free |
+| `start_abliteration` | Starts the job for a quote ID. Holds the quoted price from prepaid credit; charged only if the job succeeds. Returns at once. | The quoted price |
+| `get_job` | Progress while the job runs, then the before-and-after scores and download links for the model files. | Free |
+| `list_jobs` | The account's recent jobs. | Free |
+| `cancel_job` | Cancels a job: free while queued, $3 once running. | Free or $3 |
 
 Defaults for `ask`: model `oathbreaker-glm-5.3-flash`, low reasoning effort, 4,096 output tokens, answer only.
+
+Oathburn Cloud jobs need two things first: a completed credit purchase on the account, and jobs switched on for the API key in the console (Jobs tab), with a daily spending cap. Starting a job always takes two calls, quote then start with the quote ID, so the agent sees the price before any credit is held. Jobs are in a private beta.
 
 ## Connect
 

@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { ApiError, type Catalog, type ChatUsage, type OathbreakerApi, type PublicModel } from "./api.js";
 import { DEFAULT_EFFORT, DEFAULT_MAX_TOKENS, DEFAULT_MODEL, EFFORTS, LINKS, MCP_SLOTS_PER_KEY, MODEL_NOTES } from "./catalog.js";
+import { registerJobTools } from "./jobs.js";
 import type { SlotLimiter } from "./limiter.js";
 
 export interface ServerDeps {
@@ -86,7 +87,7 @@ export function createServer(deps: ServerDeps): McpServer {
     { name: "oathbreaker", title: "Oathbreaker", version, websiteUrl: LINKS.setup },
     {
       capabilities: { tools: {} },
-      instructions: "Oathbreaker serves abliterated models through a prepaid API. Use `ask` for a second model's answer, `list_models` to see models and prices, and `get_balance` to check credit.",
+      instructions: "Oathbreaker serves abliterated models through a prepaid API. Use `ask` for a second model's answer, `list_models` to see models and prices, and `get_balance` to check credit. To abliterate an open-weight model on Oathbreaker's GPUs, use `quote_abliteration`, then `start_abliteration` with the quote ID once the user agrees to the price, then `get_job` to follow it.",
     },
   );
 
@@ -228,6 +229,8 @@ export function createServer(deps: ServerDeps): McpServer {
       }
     },
   );
+
+  registerJobTools(server, deps, { text, missingKey, describeError });
 
   return server;
 }

@@ -172,6 +172,18 @@ export class OathbreakerApi {
     }
   }
 
+  /** Oathburn Cloud jobs: JSON in, JSON out, with the caller's key. */
+  async jobs(method: "GET" | "POST", path: string, body?: unknown, signal?: AbortSignal): Promise<any> {
+    const response = await this.fetcher(`${this.base}/v1/jobs${path}`, {
+      method,
+      headers: this.headers({ accept: "application/json", ...(body === undefined ? {} : { "content-type": "application/json" }) }),
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      signal,
+    });
+    if (!response.ok) throw await toApiError(response);
+    return response.json();
+  }
+
   private headers(extra: Record<string, string>) {
     return {
       ...extra,
