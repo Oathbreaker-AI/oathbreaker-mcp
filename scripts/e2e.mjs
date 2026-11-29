@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 // End-to-end check of both entry points against a local stand-in for the
 // Oathbreaker API: the hosted Worker under `wrangler dev` (real workerd, real
 // Durable Object) over Streamable HTTP, and the built npm package over stdio.
@@ -8,6 +9,7 @@ import { writeFileSync, rmSync } from "node:fs";
 import assert from "node:assert/strict";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+const PACKAGE_VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 
 const API_PORT = 8799;
 const MCP_PORT = 8798;
@@ -109,7 +111,7 @@ try {
   await check("hosted: connects and lists tools without a key", async () => {
     await anon.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`)));
     const { tools } = await anon.listTools();
-    assert.deepEqual(tools.map(t => t.name).sort(), ["ask", "get_balance", "list_models"]);
+    assert.deepEqual(tools.map(t => t.name).sort(), ["ask", "cancel_job", "get_balance", "get_job", "list_jobs", "list_models", "quote_abliteration", "start_abliteration"]);
   });
   await check("hosted: list_models works without a key", async () => {
     const out = text(await anon.callTool({ name: "list_models", arguments: {} }));
@@ -135,7 +137,7 @@ try {
     const last = seen.chat.at(-1);
     assert.equal(last.body.max_tokens, 4096);
     assert.equal(last.body.reasoning_effort, "low");
-    assert.match(last.ua, /^oathbreaker-mcp\/1\.0\.0 \(hosted\)$/);
+    assert.equal(last.ua, `oathbreaker-mcp/${PACKAGE_VERSION} (hosted)`);
   });
   await check("hosted: get_balance with a key", async () => {
     assert.match(text(await client.callTool({ name: "get_balance", arguments: {} })), /Available: \$5\.00/);
@@ -171,7 +173,7 @@ try {
     const local = new Client({ name: "e2e-stdio", version: "1.0.0" });
     await local.connect(new StdioClientTransport({ command: process.execPath, args: ["dist/stdio.js"], env: { ...process.env, OATHBREAKER_API_KEY: KEY, OATHBREAKER_API_BASE: `http://127.0.0.1:${API_PORT}` }, stderr: "pipe" }));
     const { tools } = await local.listTools();
-    assert.equal(tools.length, 3);
+    assert.equal(tools.length, 8);
     const out = text(await local.callTool({ name: "ask", arguments: { prompt: "hi", model: "oathbreaker-glm-5.3" } }));
     assert.match(out, /^Answer from the stand-in\./);
     assert.match(seen.chat.at(-1).ua, /\(local\)$/);
