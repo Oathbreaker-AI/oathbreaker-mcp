@@ -1,7 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { ApiError, type Catalog, type ChatUsage, type OathbreakerApi, type PublicModel } from "./api.js";
-import { DEFAULT_EFFORT, DEFAULT_MAX_TOKENS, DEFAULT_MODEL, EFFORTS, LINKS, MCP_SLOTS_PER_KEY, MODEL_NOTES } from "./catalog.js";
+import { DEFAULT_EFFORT, DEFAULT_MAX_TOKENS, DEFAULT_MODEL, EFFORTS, LINKS, MCP_SLOTS_PER_KEY, MODEL_NOTES, buyCreditUrl } from "./catalog.js";
+import { registerJobTools } from "./jobs.js";
 import type { SlotLimiter } from "./limiter.js";
 
 export interface ServerDeps {
@@ -10,6 +11,8 @@ export interface ServerDeps {
   version: string;
   /** "hosted" for oathbreaker.ai/mcp, "local" for the npm package. */
   mode: "hosted" | "local";
+  /** Hosted only: the key came from the OAuth sign-in rather than a header. */
+  signedIn?: boolean;
 }
 
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
@@ -40,10 +43,10 @@ const ASK_DESCRIPTION = [
 const text = (value: string, isError = false): ToolResult => ({ content: [{ type: "text", text: value }], ...(isError ? { isError: true } : {}) });
 
 function missingKey(mode: ServerDeps["mode"]): ToolResult {
-  const how = mode === "hosted"
-    ? "Send it in the Authorization header as `Bearer <your key>` when you add https://oathbreaker.ai/mcp."
-    : "Set the OATHBREAKER_API_KEY environment variable for this server.";
-  return text(`Add your Oathbreaker API key to use this tool. ${how} Create a key at ${LINKS.keys}. Setup: ${LINKS.setup}`, true);
+  if (mode === "hosted") {
+    return text(`Connect your Oathbreaker account to use this tool: reconnect https://oathbreaker.ai/mcp in this app and sign in (or sign up) in the browser window it opens. Setup: ${LINKS.setup}`, true);
+  }
+  return text(`Add your Oathbreaker API key to use this tool: set the OATHBREAKER_API_KEY environment variable for this server. No account yet? Sign up at ${LINKS.signup}, add credit, then create a key at ${LINKS.keys}. Setup: ${LINKS.setup}`, true);
 }
 
 function usd(value: number) {
@@ -59,14 +62,20 @@ export function listPriceCost(usage: ChatUsage, model: PublicModel) {
   return ((usage.inputTokens - cached) * model.inputPerMillion + cached * model.cachedInputPerMillion + usage.outputTokens * model.outputPerMillion) / 1_000_000;
 }
 
-export function describeError(error: unknown): ToolResult {
+export function describeErrorFor(error: unknown, signedIn = false, jobs = false): ToolResult {
   if (error instanceof ApiError) {
     const ref = error.requestId ? ` (request ${error.requestId})` : "";
     switch (error.status) {
       case 401:
-        return text(`Oathbreaker rejected the API key${ref}. Check the key, or create a new one at ${LINKS.keys}.`, true);
+        return text(signedIn
+          ? `Oathbreaker no longer accepts this connection${ref}, probably because its key was revoked. Reconnect https://oathbreaker.ai/mcp in this app to sign in again.`
+          : `Oathbreaker rejected the API key${ref}. Check the key, or create a new one at ${LINKS.keys}.`, true);
       case 402:
-        return text(`Not enough Oathbreaker credit for this request${ref}: ${error.message} Top up at ${LINKS.credits}, or ask again with a lower max_tokens.`, true);
+        // Job refusals already carry their own link to add credit.
+        if (jobs) {
+          return text(`${error.message}${ref} The add_credits tool gives the same link. Then try again.`, true);
+        }
+        return text(`Not enough Oathbreaker credit for this request${ref}: ${error.message} Add credit at ${buyCreditUrl()} (or use the add_credits tool), or ask again with a lower max_tokens.`, true);
       case 429: {
         const wait = error.retryAfterSeconds ? ` Try again in ${error.retryAfterSeconds} seconds.` : " Try again shortly.";
         return text(`Oathbreaker is rate-limiting this account${ref}: ${error.message}${wait}`, true);
@@ -82,11 +91,12 @@ export function describeError(error: unknown): ToolResult {
 
 export function createServer(deps: ServerDeps): McpServer {
   const { api, limiter, version, mode } = deps;
+  const describeError = (error: unknown) => describeErrorFor(error, deps.signedIn === true);
   const server = new McpServer(
     { name: "oathbreaker", title: "Oathbreaker", version, websiteUrl: LINKS.setup },
     {
       capabilities: { tools: {} },
-      instructions: "Oathbreaker serves abliterated models through a prepaid API. Use `ask` for a second model's answer, `list_models` to see models and prices, and `get_balance` to check credit.",
+      instructions: "Oathbreaker serves abliterated models through a prepaid API. Use `ask` for a second model's answer, `list_models` to see models and prices, `get_balance` to check credit and `add_credits` for a link to add more. To abliterate an open-weight model on Oathbreaker Cloud (Oathbreaker's GPUs), use `quote_abliteration`, then `start_abliteration` with the quote ID and the approved price once the user agrees, then `get_job` to follow it and get the download links.",
     },
   );
 
@@ -221,13 +231,15 @@ export function createServer(deps: ServerDeps): McpServer {
       if (!api.hasKey) return missingKey(mode);
       try {
         const balance = await api.balance(ctx.mcpReq.signal);
-        const low = balance.available_usd < 1 ? ` Credit is low; top up at ${LINKS.credits}.` : ` Top up at ${LINKS.credits}.`;
+        const low = balance.available_usd < 1 ? ` Credit is low; add more at ${buyCreditUrl()} (or with add_credits).` : ` Add more at ${buyCreditUrl()}.`;
         return text(`Available: ${usd(balance.available_usd)}. Held for running answers: ${usd(balance.held_usd)}. Balance: ${usd(balance.balance_usd)}.${low}`);
       } catch (error) {
         return describeError(error);
       }
     },
   );
+
+  registerJobTools(server, deps, { text, missingKey, describeError: error => describeErrorFor(error, deps.signedIn === true, true) });
 
   return server;
 }

@@ -17,7 +17,18 @@ export const LINKS = {
   terms: `${SITE}/terms`,
   docs: `${SITE}/docs`,
   pricing: `${SITE}/pricing`,
+  jobs: `${SITE}/dashboard?view=jobs`,
+  signup: `${SITE}/sign-up`,
 };
+
+/** The console's one-time purchase, with an amount preselected when given. */
+export function buyCreditUrl(amountUsd?: number) {
+  return `${SITE}/dashboard${amountUsd ? `?buy=${Math.ceil(amountUsd)}` : ""}#get-credit`;
+}
+
+export const JOB_PRESETS = ["refusals", "noslop", "nosyco"] as const;
+export const JOB_ID = /^job_[A-Za-z0-9]{24}$/;
+export const QUOTE_ID = /^jq_[A-Za-z0-9]{24}$/;
 
 export const MODEL_NOTES: Record<string, string> = {
   "oathbreaker-glm-5.3": "Strongest general model for coding, analysis and long answers.",

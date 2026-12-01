@@ -8,7 +8,7 @@
     "url": "https://github.com/Oathbreaker-AI/oathbreaker-mcp",
     "source": "github"
   },
-  "version": "1.0.0",
+  "version": "1.1.0",
   "remotes": [
     {
       "type": "streamable-http",
@@ -16,8 +16,8 @@
       "headers": [
         {
           "name": "Authorization",
-          "description": "Bearer followed by your Oathbreaker API key (create one at https://oathbreaker.ai/dashboard)",
-          "isRequired": true,
+          "description": "Optional: Bearer followed by your Oathbreaker API key. Without it, the server asks you to sign in through the browser.",
+          "isRequired": false,
           "isSecret": true
         }
       ]
@@ -28,7 +28,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "oathbreaker-mcp",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "transport": {
         "type": "stdio"
       },
