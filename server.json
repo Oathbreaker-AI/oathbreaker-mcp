@@ -16,8 +16,8 @@
       "headers": [
         {
           "name": "Authorization",
-          "description": "Bearer followed by your Oathbreaker API key (create one at https://oathbreaker.ai/dashboard)",
-          "isRequired": true,
+          "description": "Optional: Bearer followed by your Oathbreaker API key. Without it, the server asks you to sign in through the browser.",
+          "isRequired": false,
           "isSecret": true
         }
       ]

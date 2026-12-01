@@ -7,13 +7,24 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,
   // A route on the same hostname takes precedence over the site's Custom Domain,
-  // so only /mcp reaches this Worker; everything else stays on the site.
-  "routes": [{ "pattern": "oathbreaker.ai/mcp*", "zone_name": "oathbreaker.ai" }],
+  // so only these paths reach this Worker; everything else stays on the site.
+  // oathbreaker.ai/mcp* also covers the sign-in routes under /mcp-oauth/; the
+  // two .well-known routes are the OAuth discovery documents MCP clients read.
+  "routes": [
+    { "pattern": "oathbreaker.ai/mcp*", "zone_name": "oathbreaker.ai" },
+    { "pattern": "oathbreaker.ai/.well-known/oauth-protected-resource*", "zone_name": "oathbreaker.ai" },
+    { "pattern": "oathbreaker.ai/.well-known/oauth-authorization-server*", "zone_name": "oathbreaker.ai" }
+  ],
   "durable_objects": {
     "bindings": [{ "name": "KEY_SLOTS", "class_name": "McpKeySlots" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["McpKeySlots"] }],
+  // OAuth sign-in: registered clients, grants and tokens (tokens and codes only
+  // as hashes; the API key inside each grant is encrypted), and sign-ins in
+  // progress (ten minutes). Create it with `npx wrangler kv namespace create OAUTH_KV`
+  // and put its ID here.
+  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "<OAUTH_KV namespace id>" }],
   // Invocation logs would record request metadata; keep them off. Our code logs nothing.
   "observability": { "logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": false } },
-  "vars": { "OATHBREAKER_API_BASE": "https://oathbreaker.ai" }
+  "vars": { "OATHBREAKER_API_BASE": "https://oathbreaker.ai", "MCP_PUBLIC_ORIGIN": "https://oathbreaker.ai" }
 }

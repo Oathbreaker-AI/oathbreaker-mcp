@@ -9,8 +9,17 @@ const JOB_ID = "job_" + "J".repeat(24);
 const QUOTE = {
   id: QUOTE_ID, object: "job_quote", type: "abliteration", model: "Qwen/Qwen3-4B-Instruct-2507", revision: "a".repeat(40), preset: "refusals",
   preset_label: "Remove refusals", tier: "small", price_usd: 19, estimated_minutes: 45, trials: 100, parameters: 4_022_468_096, model_gb: 8,
-  license: "apache-2.0", architecture: "Qwen3ForCausalLM", output: "Merged model weights.", expires_at: "2026-11-29T12:15:00.000Z", can_start: true, blockers: [],
+  license: "apache-2.0", architecture: "Qwen3ForCausalLM", output: "The full modified model (safetensors), a ready-to-run 4-bit GGUF file when it converts, a model card and a report.",
+  success_rule: "Charged only if the target behavior falls by at least 50% with answers kept close to the original; otherwise nothing is charged and no files are kept.",
+  expires_at: "2026-11-29T12:15:00.000Z", can_start: true, blockers: [], start_with: { quote_id: QUOTE_ID, max_price_usd: 19 },
   charges: "Starting this job holds $19 of prepaid credit. It is charged only if the job succeeds; a failed job is not charged.",
+  options: {
+    presets: [
+      { id: "refusals", label: "Remove refusals", description: "Answers requests it used to refuse.", selected: true },
+      { id: "noslop", label: "Less slop", description: "Plainer writing, fewer clichés.", selected: false },
+    ],
+    sizes: [{ tier: "small", max_parameters: 4_500_000_000, price_usd: 19, estimated_minutes: 45 }, { tier: "large", max_parameters: 15_000_000_000, price_usd: 49, estimated_minutes: 150 }],
+  },
 };
 const base = { id: JOB_ID, object: "job", type: "abliteration", model: "Qwen/Qwen3-4B-Instruct-2507", preset: "refusals", preset_label: "Remove refusals", price_usd: 19 };
 const QUEUED = { ...base, status: "queued", held_usd: 19, charged_usd: null, progress: null, check_again_in_seconds: 60, result: null, failure: null, created_at: "2026-11-29T12:00:00.000Z" };
@@ -19,7 +28,12 @@ const DONE = {
   ...base, status: "succeeded", held_usd: 0, charged_usd: 19, progress: null, check_again_in_seconds: null, failure: null,
   result: {
     scores: [{ name: "Refusals", before: 97, after: 3, before_display: "97/100", after_display: "3/100" }], limits_met: true, trials_run: 100,
-    files: [{ name: "model.safetensors", bytes: 8_045_000_000, url: "https://oathbreaker.ai/v1/jobs/x/files/model.safetensors?expires=1&signature=s", url_expires_at: "2026-11-30T12:00:00.000Z" }],
+    gguf: true,
+    files: [
+      { name: "Qwen3-4B-Instruct-2507-Q4_K_M.gguf", bytes: 2_500_000_000, kind: "gguf", sha256: "b".repeat(64), url: "https://oathbreaker.ai/v1/jobs/x/files/Qwen3-4B-Instruct-2507-Q4_K_M.gguf?expires=1&signature=s", url_expires_at: "2026-11-30T12:00:00.000Z" },
+      { name: "model.safetensors", bytes: 8_045_000_000, kind: "weights", sha256: "a".repeat(64), url: "https://oathbreaker.ai/v1/jobs/x/files/model.safetensors?expires=1&signature=s", url_expires_at: "2026-11-30T12:00:00.000Z" },
+    ],
+    download_script: "mkdir -p 'Qwen3-4B-Instruct-2507-oathburn' && cd 'Qwen3-4B-Instruct-2507-oathburn'\ncurl -fL --retry 5 -C - -o 'model.safetensors' 'https://oathbreaker.ai/...'\n",
     files_expire_at: "2026-12-13T12:00:00.000Z", files_deleted: false,
   },
 };
@@ -46,7 +60,11 @@ test("the job tools are listed, with the price and spending made explicit", asyn
   const start = tools.find(tool => tool.name === "start_abliteration")!;
   assert.match(start.description!, /spends the user's prepaid Oathbreaker credit/);
   assert.match(start.description!, /Only start a job the user has agreed to/);
-  assert.deepEqual(Object.keys((start.inputSchema as any).properties), ["quote_id"]);
+  assert.deepEqual(Object.keys((start.inputSchema as any).properties), ["quote_id", "max_price_usd"]);
+  assert.deepEqual((start.inputSchema as any).required, ["quote_id", "max_price_usd"]);
+  assert.match(start.description!, /pass that price as max_price_usd/);
+  assert.match(tools.find(tool => tool.name === "quote_abliteration")!.description!, /Oathbreaker Cloud/);
+  assert.doesNotMatch(tools.map(tool => tool.description).join(" "), /Oathburn Cloud/);
   assert.equal(tools.find(tool => tool.name === "quote_abliteration")!.annotations?.readOnlyHint, true);
   assert.equal(tools.find(tool => tool.name === "cancel_job")!.annotations?.destructiveHint, true);
 });
@@ -58,6 +76,8 @@ test("job tools need a key and call nothing without one", async () => {
   assert.equal(result.isError, true);
   assert.match(textOf(result), /Add your Oathbreaker API key/);
   assert.equal(fake.calls.length, 0);
+  const { client: hosted } = await connect({ fake, mode: "hosted" });
+  assert.match(textOf(await hosted.callTool({ name: "quote_abliteration", arguments: { model: "Qwen/Qwen3-4B-Instruct-2507" } })), /reconnect https:\/\/oathbreaker\.ai\/mcp in this app and sign in/);
 });
 
 test("quote shows the price and how to start, and sends only the documented fields", async () => {
@@ -68,8 +88,11 @@ test("quote shows the price and how to start, and sends only the documented fiel
   assert.ok(!result.isError, out);
   assert.match(out, /Price: \$19, fixed\./);
   assert.match(out, /charged only if the job succeeds/);
-  assert.match(out, new RegExp(`call start_abliteration with quote_id "${QUOTE_ID}"`));
-  assert.match(out, /Confirm the price with the user/);
+  assert.match(out, new RegExp(`confirm the \\$19 price with the user, then call start_abliteration with quote_id "${QUOTE_ID}" and max_price_usd 19`));
+  assert.match(out, /Success rule: Charged only if the target behavior falls by at least 50%/);
+  assert.match(out, /You get: The full modified model \(safetensors\), a ready-to-run 4-bit GGUF/);
+  assert.match(out, /Other presets \(quote again with preset\): noslop \(Plainer writing, fewer clichés\.\)\./);
+  assert.match(out, /Prices by model size: up to 4\.5B parameters \$19, up to 15B parameters \$49\./);
   assert.deepEqual(fake.calls[0].body, { model: "Qwen/Qwen3-4B-Instruct-2507", preset: "refusals" });
   assert.equal(fake.calls[0].headers.authorization, "Bearer ob_sk_test");
 });
@@ -80,30 +103,40 @@ test("a quote that can't start lists what blocks it", async () => {
   const out = textOf(await client.callTool({ name: "quote_abliteration", arguments: { model: "Qwen/Qwen3-4B-Instruct-2507" } }));
   assert.match(out, /can't start yet:\n- Jobs are off for this API key\./);
   assert.doesNotMatch(out, /call start_abliteration/);
+  assert.doesNotMatch(out, /add credit/i);
+  // Not enough credit: the quote's own link, and what to do with it.
+  const broke = { ...QUOTE, can_start: false, blockers: [{ code: "insufficient_credit", amount_needed_usd: 14, url: "https://oathbreaker.ai/dashboard?buy=20#get-credit",
+    message: "This job needs $19 of available credit; $5 is available. Add at least $14 here: https://oathbreaker.ai/dashboard?buy=20#get-credit (automatic top-up can keep it from running out)." }] };
+  const { client: poor } = await connect({ apiKey: "ob_sk_test", fake: jobsFetch({ "POST /v1/jobs/quote": broke }) });
+  const poorOut = textOf(await poor.callTool({ name: "quote_abliteration", arguments: { model: "Qwen/Qwen3-4B-Instruct-2507" } }));
+  assert.match(poorOut, /Add at least \$14 here: https:\/\/oathbreaker\.ai\/dashboard\?buy=20#get-credit/);
+  assert.match(poorOut, /Give the user the link above to add credit .* then quote again\./);
 });
 
-test("start sends only the quote ID and returns at once with what to do next", async () => {
+test("start sends the quote ID and the approved price, and returns at once with what to do next", async () => {
   const fake = jobsFetch({ "POST /v1/jobs": QUEUED });
   const { client } = await connect({ apiKey: "ob_sk_test", fake });
-  const out = textOf(await client.callTool({ name: "start_abliteration", arguments: { quote_id: QUOTE_ID } }));
+  const out = textOf(await client.callTool({ name: "start_abliteration", arguments: { quote_id: QUOTE_ID, max_price_usd: 19 } }));
   assert.match(out, /queued\. Waiting for a GPU\. \$19 is held, and charged only if the job succeeds\./);
   assert.match(out, /get_job in about 1 minute/);
-  assert.deepEqual(fake.calls[0].body, { quote_id: QUOTE_ID });
+  assert.deepEqual(fake.calls[0].body, { quote_id: QUOTE_ID, max_price_usd: 19 });
   assert.equal(fake.calls[0].url, "https://oathbreaker.test/v1/jobs");
 });
 
 test("start refuses anything but a quote ID", async () => {
   const fake = jobsFetch({});
   const { client } = await connect({ apiKey: "ob_sk_test", fake });
-  const result = await client.callTool({ name: "start_abliteration", arguments: { quote_id: "Qwen/Qwen3-4B-Instruct-2507" } });
-  assert.equal(result.isError, true);
+  for (const args of [{ quote_id: "Qwen/Qwen3-4B-Instruct-2507", max_price_usd: 19 }, { quote_id: QUOTE_ID }, { quote_id: QUOTE_ID, max_price_usd: -1 }]) {
+    const result = await client.callTool({ name: "start_abliteration", arguments: args });
+    assert.equal(result.isError, true, JSON.stringify(args));
+  }
   assert.equal(fake.calls.length, 0);
 });
 
 test("get_job reports progress, then scores and download links, then failures", async () => {
   for (const [job, pattern] of [
     [RUNNING, /running\. Trial 37 of 100, about 25 minutes left\./],
-    [DONE, /succeeded\. Charged \$19\.\n.*\n- Refusals: 97\/100 before, 3\/100 after\n.*\n- model\.safetensors \(8\.0 GB\): https:\/\/oathbreaker\.ai\/v1\/jobs\/x\/files\/model\.safetensors/],
+    [DONE, /succeeded\. Charged \$19\.\n.*\n- Refusals: 97\/100 before, 3\/100 after\n.*\n.*\.gguf file alone is enough.*\n- Qwen3-4B-Instruct-2507-Q4_K_M\.gguf \(2\.5 GB, ready to run in llama\.cpp, Ollama or LM Studio\): https:\/\/oathbreaker\.ai\/v1\/jobs\/x\/files\/Qwen3-4B-Instruct-2507-Q4_K_M\.gguf.*\n  sha256 b{64}\n- model\.safetensors \(8\.0 GB, full weights for Transformers or vLLM\): .*\n  sha256 a{64}\nTo download everything and check every file \(macOS or Linux\), the user can run:\n```sh\nmkdir -p/],
     [FAILED, /failed\. Oathburn stopped with an error .* You were not charged\./],
   ] as const) {
     const fake = jobsFetch({ [`GET /v1/jobs/${JOB_ID}`]: job });
@@ -120,6 +153,30 @@ test("list_jobs and cancel_job", async () => {
   assert.match(list, new RegExp(`- ${JOB_ID}: queued, Remove refusals for Qwen/Qwen3-4B-Instruct-2507, \\$19`));
   const cancelled = textOf(await client.callTool({ name: "cancel_job", arguments: { job_id: JOB_ID } }));
   assert.match(cancelled, /cancelled\. Cancelled\. You were not charged\./);
+});
+
+test("a start refused for credit passes on the API's own link", async () => {
+  const fake = jobsFetch({ "POST /v1/jobs": { error: { code: "insufficient_credit", message: "This job needs $19 of available credit; $5 is available. Add at least $14 here: https://oathbreaker.ai/dashboard?buy=20#get-credit" } } }, 402);
+  const { client } = await connect({ apiKey: "ob_sk_test", fake });
+  const result = await client.callTool({ name: "start_abliteration", arguments: { quote_id: QUOTE_ID, max_price_usd: 19 } });
+  assert.equal(result.isError, true);
+  assert.match(textOf(result), /Add at least \$14 here: https:\/\/oathbreaker\.ai\/dashboard\?buy=20#get-credit.*add_credits tool/);
+  assert.doesNotMatch(textOf(result), /max_tokens/);
+});
+
+test("add_credits links the console's checkout, with the amount and a sign-up path", async () => {
+  const { client } = await connect({ apiKey: "ob_sk_test" });
+  const out = textOf(await client.callTool({ name: "add_credits", arguments: { amount_usd: 14 } }));
+  assert.match(out, /Add credit here: https:\/\/oathbreaker\.ai\/dashboard\?buy=14#get-credit/);
+  assert.match(out, /Automatic top-up/);
+  const { client: anon } = await connect({ mode: "hosted" });
+  const anonOut = textOf(await anon.callTool({ name: "add_credits", arguments: {} }));
+  assert.match(anonOut, /https:\/\/oathbreaker\.ai\/dashboard#get-credit/);
+  assert.match(anonOut, /No account yet\? The same link signs them up first\. Then reconnect Oathbreaker/);
+  const { client: local } = await connect({ mode: "local" });
+  assert.match(textOf(await local.callTool({ name: "add_credits", arguments: {} })), /OATHBREAKER_API_KEY/);
+  const tools = (await client.listTools()).tools;
+  assert.equal(tools.find(tool => tool.name === "add_credits")!.annotations?.readOnlyHint, true);
 });
 
 test("API refusals come back as readable tool errors", async () => {
