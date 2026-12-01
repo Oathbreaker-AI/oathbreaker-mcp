@@ -55,15 +55,27 @@ export function describeQuote(q: any): string {
   return lines.join("\n");
 }
 
+// What a running job is doing, from the phase its GPU worker last reported.
+function where(progress: any): string {
+  const percent = typeof progress?.percent === "number" ? ` (${progress.percent}%)` : "";
+  switch (progress?.phase) {
+    case "saving": return "The trials are done; saving the modified model.";
+    case "converting": return "The model is uploaded; finishing the GGUF file.";
+    case "uploading": return `Uploading the result${percent}.`;
+    case "preparing": return "Loading the model.";
+    default: return progress?.trial ? `Trial ${progress.trial} of ${progress.of}, ${minutes(progress.remaining_seconds)} left.` : "Loading the model.";
+  }
+}
+
 export function describeJob(job: any): string {
   const head = `Job ${job.id} (${job.preset_label ?? job.preset} for ${job.model}): ${job.status}.`;
   switch (job.status) {
     case "queued":
-      return `${head} Waiting for a GPU. ${money(job.held_usd)} is held, and charged only if the job succeeds. Check again with get_job in about ${Math.round((job.check_again_in_seconds ?? 60) / 60)} minute(s); keep working on other things meanwhile.`;
+      return `${head} Waiting for a GPU, which costs nothing; cancelling now is free. ${money(job.held_usd)} is held, and charged only if the job succeeds. Check again with get_job in about ${Math.round((job.check_again_in_seconds ?? 60) / 60)} minute(s); keep working on other things meanwhile.`;
     case "running": {
-      const p = job.progress;
-      const where = p?.trial ? `Trial ${p.trial} of ${p.of}, ${minutes(p.remaining_seconds)} left.` : "Loading the model.";
-      return `${head} ${where} ${money(job.held_usd)} is held, and charged only if the job succeeds. Check again with get_job in about ${Math.round((job.check_again_in_seconds ?? 120) / 60)} minutes.`;
+      // The fee grows with the time the job has run, so say what it is now.
+      const cancel = typeof job.cancel_fee_usd === "number" ? ` Cancelling now would cost ${money(job.cancel_fee_usd)}.` : "";
+      return `${head} ${where(job.progress)} ${money(job.held_usd)} is held, and charged only if the job succeeds.${cancel} Check again with get_job in about ${Math.round((job.check_again_in_seconds ?? 120) / 60)} minutes.`;
     }
     case "succeeded": {
       const result = job.result ?? {};
@@ -174,7 +186,7 @@ export function registerJobTools(server: McpServer, deps: ServerDeps, h: Helpers
     "cancel_job",
     {
       title: "Cancel an abliteration job",
-      description: "Cancel an Oathbreaker Cloud job. Free while it is waiting for a GPU; once running, a $3 fee covers GPU time already used and the rest of the hold is released.",
+      description: "Cancel an Oathbreaker Cloud job. Free while it is waiting for a GPU. Once running, it costs $3 plus the GPU time the job has used, never more than the job's price, and the rest of the hold is released; get_job says what cancelling would cost right now. Tell the user that fee before cancelling a running job.",
       inputSchema: z.object({ job_id: z.string().regex(JOB_ID).describe("The job to cancel.") }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     },

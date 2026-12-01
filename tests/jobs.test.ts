@@ -12,7 +12,7 @@ const QUOTE = {
   license: "apache-2.0", architecture: "Qwen3ForCausalLM", output: "The full modified model (safetensors), a ready-to-run 4-bit GGUF file when it converts, a model card and a report.",
   success_rule: "Charged only if the target behavior falls by at least 50% with answers kept close to the original; otherwise nothing is charged and no files are kept.",
   expires_at: "2026-11-29T12:15:00.000Z", can_start: true, blockers: [], start_with: { quote_id: QUOTE_ID, max_price_usd: 19 },
-  charges: "Starting this job holds $19 of prepaid credit. It is charged only if the job succeeds; a failed job is not charged.",
+  charges: "Starting this job holds $19 of prepaid credit. It is charged only if the job succeeds; a failed job is not charged. Cancelling while queued is free; once running it costs $3 plus $1.25 for each hour the job has run, never more than the price.",
   options: {
     presets: [
       { id: "refusals", label: "Remove refusals", description: "Answers requests it used to refuse.", selected: true },
@@ -23,7 +23,7 @@ const QUOTE = {
 };
 const base = { id: JOB_ID, object: "job", type: "abliteration", model: "Qwen/Qwen3-4B-Instruct-2507", preset: "refusals", preset_label: "Remove refusals", price_usd: 19 };
 const QUEUED = { ...base, status: "queued", held_usd: 19, charged_usd: null, progress: null, check_again_in_seconds: 60, result: null, failure: null, created_at: "2026-11-29T12:00:00.000Z" };
-const RUNNING = { ...QUEUED, status: "running", progress: { trial: 37, of: 100, remaining_seconds: 1500 }, check_again_in_seconds: 120 };
+const RUNNING = { ...QUEUED, status: "running", progress: { phase: "optimizing", percent: null, trial: 37, of: 100, remaining_seconds: 1500 }, check_again_in_seconds: 120, cancel_fee_usd: 3.84 };
 const DONE = {
   ...base, status: "succeeded", held_usd: 0, charged_usd: 19, progress: null, check_again_in_seconds: null, failure: null,
   result: {
@@ -66,7 +66,11 @@ test("the job tools are listed, with the price and spending made explicit", asyn
   assert.match(tools.find(tool => tool.name === "quote_abliteration")!.description!, /Oathbreaker Cloud/);
   assert.doesNotMatch(tools.map(tool => tool.description).join(" "), /Oathburn Cloud/);
   assert.equal(tools.find(tool => tool.name === "quote_abliteration")!.annotations?.readOnlyHint, true);
-  assert.equal(tools.find(tool => tool.name === "cancel_job")!.annotations?.destructiveHint, true);
+  const cancel = tools.find(tool => tool.name === "cancel_job")!;
+  assert.equal(cancel.annotations?.destructiveHint, true);
+  // The fee grows with the time run, so the agent is told to check it and say it first.
+  assert.match(cancel.description!, /\$3 plus the GPU time the job has used, never more than the job's price/);
+  assert.match(cancel.description!, /Tell the user that fee before cancelling a running job/);
 });
 
 test("job tools need a key and call nothing without one", async () => {
@@ -117,7 +121,7 @@ test("start sends the quote ID and the approved price, and returns at once with 
   const fake = jobsFetch({ "POST /v1/jobs": QUEUED });
   const { client } = await connect({ apiKey: "ob_sk_test", fake });
   const out = textOf(await client.callTool({ name: "start_abliteration", arguments: { quote_id: QUOTE_ID, max_price_usd: 19 } }));
-  assert.match(out, /queued\. Waiting for a GPU\. \$19 is held, and charged only if the job succeeds\./);
+  assert.match(out, /queued\. Waiting for a GPU, which costs nothing; cancelling now is free\. \$19 is held, and charged only if the job succeeds\./);
   assert.match(out, /get_job in about 1 minute/);
   assert.deepEqual(fake.calls[0].body, { quote_id: QUOTE_ID, max_price_usd: 19 });
   assert.equal(fake.calls[0].url, "https://oathbreaker.test/v1/jobs");
@@ -135,7 +139,14 @@ test("start refuses anything but a quote ID", async () => {
 
 test("get_job reports progress, then scores and download links, then failures", async () => {
   for (const [job, pattern] of [
-    [RUNNING, /running\. Trial 37 of 100, about 25 minutes left\./],
+    [RUNNING, /running\. Trial 37 of 100, about 25 minutes left\. \$19 is held, and charged only if the job succeeds\. Cancelling now would cost \$3\.84\. Check again with get_job in about 2 minutes\./],
+    // Outside the trials the worker says what it is doing.
+    [{ ...RUNNING, progress: { phase: "preparing", percent: null, trial: null, of: null, remaining_seconds: null }, cancel_fee_usd: 3 }, /running\. Loading the model\. .* Cancelling now would cost \$3\./],
+    [{ ...RUNNING, progress: { ...RUNNING.progress, phase: "saving" } }, /running\. The trials are done; saving the modified model\./],
+    [{ ...RUNNING, progress: { ...RUNNING.progress, phase: "uploading", percent: 40 } }, /running\. Uploading the result \(40%\)\./],
+    [{ ...RUNNING, progress: { ...RUNNING.progress, phase: "converting", percent: null } }, /running\. The model is uploaded; finishing the GGUF file\./],
+    // An API that does not send the phase or the fee still reads right.
+    [{ ...RUNNING, progress: { trial: 37, of: 100, remaining_seconds: 1500 }, cancel_fee_usd: undefined }, /running\. Trial 37 of 100, about 25 minutes left\. \$19 is held, and charged only if the job succeeds\. Check again/],
     [DONE, /succeeded\. Charged \$19\.\n.*\n- Refusals: 97\/100 before, 3\/100 after\n.*\n.*\.gguf file alone is enough.*\n- Qwen3-4B-Instruct-2507-Q4_K_M\.gguf \(2\.5 GB, ready to run in llama\.cpp, Ollama or LM Studio\): https:\/\/oathbreaker\.ai\/v1\/jobs\/x\/files\/Qwen3-4B-Instruct-2507-Q4_K_M\.gguf.*\n  sha256 b{64}\n- model\.safetensors \(8\.0 GB, full weights for Transformers or vLLM\): .*\n  sha256 a{64}\nTo download everything and check every file \(macOS or Linux\), the user can run:\n```sh\nmkdir -p/],
     [FAILED, /failed\. Oathburn stopped with an error .* You were not charged\./],
   ] as const) {
@@ -153,6 +164,10 @@ test("list_jobs and cancel_job", async () => {
   assert.match(list, new RegExp(`- ${JOB_ID}: queued, Remove refusals for Qwen/Qwen3-4B-Instruct-2507, \\$19`));
   const cancelled = textOf(await client.callTool({ name: "cancel_job", arguments: { job_id: JOB_ID } }));
   assert.match(cancelled, /cancelled\. Cancelled\. You were not charged\./);
+  // A job cancelled while running reports the fee that was charged.
+  const late = jobsFetch({ [`POST /v1/jobs/${JOB_ID}/cancel`]: { ...QUEUED, status: "cancelled", held_usd: 0, charged_usd: 3.84, cancel_fee_usd: null, failure: { reason: "cancelled_by_customer", message: "Cancelled. A $3.84 fee covered GPU time already used." } } });
+  const { client: second } = await connect({ apiKey: "ob_sk_test", fake: late });
+  assert.match(textOf(await second.callTool({ name: "cancel_job", arguments: { job_id: JOB_ID } })), /cancelled\. Cancelled\. A \$3\.84 fee covered GPU time already used\./);
 });
 
 test("a start refused for credit passes on the API's own link", async () => {

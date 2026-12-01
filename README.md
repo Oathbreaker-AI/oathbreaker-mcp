@@ -23,7 +23,7 @@ Calls are charged to your prepaid credit at the [standard token rates](https://o
 | `start_abliteration` | Starts the job for a quote ID and the price the user approved (`max_price_usd`; a job that costs more is refused). Holds the price from prepaid credit; charged only if the job succeeds. Returns at once. | The quoted price |
 | `get_job` | Progress while the job runs, then the before-and-after scores, download links with SHA-256 checksums (a ready-to-run GGUF file first) and a one-line download command that checks every file. | Free |
 | `list_jobs` | The account's recent jobs. | Free |
-| `cancel_job` | Cancels a job: free while queued, $3 once running. | Free or $3 |
+| `cancel_job` | Cancels a job: free while queued; once running, $3 plus the GPU time used, never more than the price. `get_job` shows the current fee. | Free, or $3 plus time |
 
 Defaults for `ask`: model `oathbreaker-glm-5.3-flash`, low reasoning effort, 4,096 output tokens, answer only.
 
