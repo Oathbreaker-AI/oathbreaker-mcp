@@ -108,7 +108,7 @@ export function describeJob(job: any): string {
           "To run it on the user's computer (macOS or Linux, with Ollama installed), give them one of these to paste into a terminal. Each downloads what Ollama needs, checks every file, adds the model to Ollama with its chat format and tool calling set up, and tests it:",
           `- Ollama: ${setup.ollama_command}`,
           ...(setup.hermes_command ? [`- Ollama and Hermes Agent: ${setup.hermes_command}`] : []),
-          ...(setup.opencode_command ? [`- Ollama and OpenCode / OpenWork: ${setup.opencode_command} (to add it to one OpenWork workspace or OpenCode project only, put that folder's path at the end)`] : []),
+          ...(setup.opencode_command ? [`- Ollama and OpenCode / OpenWork: ${setup.opencode_command} (this adds it to OpenCode's global config; for OpenWork, put the workspace folder's path at the end)`] : []),
           ...(setup.agent_model ? [`Agents then use the model "${setup.agent_model}" (64K context), which the Hermes and OpenCode commands add to the "${setup.agent_provider ?? "oathbreaker-local"}" provider.`] : []),
           "Or download the files:",
         );

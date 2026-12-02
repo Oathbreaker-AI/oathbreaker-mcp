@@ -28,7 +28,7 @@ type Card = { kind: "quote"; data: Quote } | { kind: "job"; data: Job };
 
 const POLL_MS = 20_000;
 const root = document.getElementById("root")!;
-const app = new App({ name: "Oathbreaker Cloud", version: "1.2.0" }, {}, { autoResize: true });
+const app = new App({ name: "Oathbreaker Cloud", version: "1.3.0" }, {}, { autoResize: true });
 let current: Card | null = null;
 let pollTimer: ReturnType<typeof setTimeout> | undefined;
 // Which setup command the finished-job card shows: Ollama alone, or with an agent.
@@ -91,7 +91,7 @@ function commandBlock(label: string, command: string, hint = "") {
 const SETUP_TABS = [
   { id: "ollama", label: "Ollama", key: "ollama_command", hint: "Downloads what Ollama needs, checks every file, adds the model with its chat format and tool calling, and tests it." },
   { id: "hermes", label: "Hermes", key: "hermes_command", hint: "The same, then adds a 64K-context version to Hermes Agent and tests it in a Hermes session. Your default model stays as it is." },
-  { id: "opencode", label: "OpenCode / OpenWork", key: "opencode_command", hint: "The same, then adds a 64K-context version to OpenCode's config, which OpenWork reads too. Put a workspace folder's path at the end to add it to that OpenWork workspace only." },
+  { id: "opencode", label: "OpenCode / OpenWork", key: "opencode_command", hint: "The same, then adds a 64K-context version to OpenCode's global config. For OpenWork, put your workspace folder's path at the end of the command." },
 ] as const;
 function setupBlock(setup: NonNullable<NonNullable<Job["result"]>["setup"]>) {
   const tabs = SETUP_TABS.filter(tab => setup[tab.key]);
