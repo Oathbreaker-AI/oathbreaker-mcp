@@ -20,7 +20,8 @@ type Job = {
   price_usd?: number; held_usd?: number; charged_usd?: number | null; cancel_fee_usd?: number | null;
   progress?: { phase?: string | null; percent?: number | null; trial?: number | null; of?: number | null; remaining_seconds?: number | null } | null;
   result?: { scores?: { name: string; before_display?: string | null; after_display?: string | null }[]; files?: JobFile[]; files_deleted?: boolean;
-    files_expire_at?: string; download_script?: string | null; gguf?: boolean } | null;
+    files_expire_at?: string; download_script?: string | null; gguf?: boolean;
+    setup?: { ollama_command?: string; hermes_command?: string; opencode_command?: string; agent_model?: string } | null } | null;
   failure?: { message?: string } | null;
 };
 type Card = { kind: "quote"; data: Quote } | { kind: "job"; data: Job };
@@ -30,6 +31,8 @@ const root = document.getElementById("root")!;
 const app = new App({ name: "Oathbreaker Cloud", version: "1.2.0" }, {}, { autoResize: true });
 let current: Card | null = null;
 let pollTimer: ReturnType<typeof setTimeout> | undefined;
+// Which setup command the finished-job card shows: Ollama alone, or with an agent.
+let setupTab: "ollama" | "hermes" | "opencode" = "ollama";
 
 const MARK = `<svg class="mark" viewBox="0 0 29 32" aria-hidden="true"><path d="M14.5 1 28 8.7v10.8l-6.5-3.8v-3.3l-7-4-7 4v7.2l7 4 7-4 6.5 3.8L14.5 31 1 23.3V8.7L14.5 1Z"/><path d="m12 12 8 4.6-8 4.6V12Z"/></svg>`;
 const esc = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -80,8 +83,23 @@ function progressOf(job: Job) {
   return { percent: 6, label: "LOADING THE MODEL" };
 }
 
-function commandBlock(label: string, command: string) {
-  return `<div class="cmd"><div class="cmd-head"><small>${esc(label)}</small><button class="copy" data-copy="${esc(command)}">Copy</button></div><pre>${esc(command)}</pre></div>`;
+function commandBlock(label: string, command: string, hint = "") {
+  return `<div class="cmd"><div class="cmd-head"><small>${esc(label)}</small><button class="copy" data-copy="${esc(command)}">Copy</button></div><pre>${esc(command)}</pre>${hint ? `<p class="cmd-hint">${esc(hint)}</p>` : ""}</div>`;
+}
+
+// One paste that downloads, checks and sets the model up: in Ollama, or in Ollama and an agent.
+const SETUP_TABS = [
+  { id: "ollama", label: "Ollama", key: "ollama_command", hint: "Downloads what Ollama needs, checks every file, adds the model with its chat format and tool calling, and tests it." },
+  { id: "hermes", label: "Hermes", key: "hermes_command", hint: "The same, then adds a 64K-context version to Hermes Agent and tests it in a Hermes session. Your default model stays as it is." },
+  { id: "opencode", label: "OpenCode / OpenWork", key: "opencode_command", hint: "The same, then adds a 64K-context version to OpenCode's config, which OpenWork reads too. Put a workspace folder's path at the end to add it to that OpenWork workspace only." },
+] as const;
+function setupBlock(setup: NonNullable<NonNullable<Job["result"]>["setup"]>) {
+  const tabs = SETUP_TABS.filter(tab => setup[tab.key]);
+  if (!tabs.length) return "";
+  const active = tabs.find(tab => tab.id === setupTab) ?? tabs[0];
+  const switcher = tabs.length > 1 ? `<div class="tabs" role="tablist">${tabs.map(tab => `<button role="tab" aria-selected="${tab.id === active.id}" class="${tab.id === active.id ? "on" : ""}" data-tab="${tab.id}">${esc(tab.label)}</button>`).join("")}</div>` : "";
+  return `<div class="setup"><div class="setup-head"><small>RUN IT ON YOUR COMPUTER · TERMINAL, MACOS OR LINUX</small>${switcher}</div>
+    ${commandBlock(`SET IT UP IN ${active.label.toUpperCase()}`, setup[active.key]!, active.hint)}</div>`;
 }
 
 function renderJob(job: Job) {
@@ -98,14 +116,15 @@ function renderJob(job: Job) {
     const scores = (result.scores ?? []).map(s => `<tr><td>${esc(s.name)}</td><td>${esc(s.before_display ?? "—")}</td><td class="after">${esc(s.after_display ?? "—")}</td></tr>`).join("");
     const gguf = (result.files ?? []).find(f => f.kind === "gguf" || f.name.endsWith(".gguf"));
     const local = `${job.model.split("/").pop()!.toLowerCase().replace(/[^a-z0-9.-]+/g, "-")}-abliterated`;
-    const files = (result.files ?? []).map(f => `<li><span>${esc(f.name)}</span><small>${esc(size(f.bytes))}</small></li>`).join("");
+    // Each file opens in the browser, which downloads it.
+    const files = (result.files ?? []).map(f => `<li>${f.url ? `<a href="#" data-link="${esc(f.url)}" title="Download ${esc(f.name)}">${esc(f.name)}</a>` : `<span>${esc(f.name)}</span>`}<small>${esc(size(f.bytes))}${f.kind === "gguf" ? " · ready to run" : ""}</small></li>`).join("");
     body = `<div class="bar done"><span style="width:100%"></span></div>
       <div class="row"><b>Charged ${money(job.charged_usd)}</b><span>${result.files_expire_at ? `files kept until ${esc(day(result.files_expire_at))}` : ""}</span></div>
       ${scores ? `<table><thead><tr><th></th><th>BEFORE</th><th>AFTER</th></tr></thead><tbody>${scores}</tbody></table>` : ""}
       ${result.files_deleted ? `<p class="note">The files have expired and were deleted.</p>` : `
-        ${result.download_script ? commandBlock("1 · DOWNLOAD (Terminal on a Mac)", String(result.download_script).trim()) : ""}
-        ${gguf ? commandBlock("2 · RUN IT IN OLLAMA (same folder)", `echo 'FROM ./${gguf.name}' > Modelfile\nollama create ${local} -f Modelfile\nollama run ${local}`) : ""}
-        ${files ? `<details><summary>${(result.files ?? []).length} files</summary><ul class="files">${files}</ul></details>` : ""}`}`;
+        ${result.setup ? setupBlock(result.setup) : gguf ? commandBlock("RUN IT IN OLLAMA (after downloading, same folder)", `echo 'FROM ./${gguf.name}' > Modelfile\nollama create ${local} -f Modelfile\nollama run ${local}`) : ""}
+        ${files ? `<div class="files-head"><small>DOWNLOAD THE FILES</small><span class="hint">links work for 24 hours</span></div><ul class="files">${files}</ul>` : ""}
+        ${result.download_script ? `<details><summary>Download them all from a terminal instead</summary>${commandBlock("DOWNLOAD AND CHECK EVERY FILE", String(result.download_script).trim())}</details>` : ""}`}`;
   } else {
     body = `<p class="note">${esc(job.failure?.message ?? "The job did not finish.")} Nothing was charged${job.status === "cancelled" && job.charged_usd ? ` beyond the ${money(job.charged_usd)} cancel fee` : ""}.</p>`;
   }
@@ -149,9 +168,10 @@ async function copy(text: string, button: HTMLElement) {
 }
 
 root.addEventListener("click", event => {
-  const target = (event.target as HTMLElement).closest<HTMLElement>("[data-copy],[data-start],[data-link]");
+  const target = (event.target as HTMLElement).closest<HTMLElement>("[data-copy],[data-start],[data-link],[data-tab]");
   if (!target) return;
   event.preventDefault();
+  if (target.dataset.tab && current?.kind === "job") { setupTab = target.dataset.tab as typeof setupTab; renderJob(current.data); return; }
   if (target.dataset.copy !== undefined) void copy(target.dataset.copy, target);
   if (target.dataset.link) void app.openLink({ url: target.dataset.link });
   if (target.dataset.start !== undefined && current?.kind === "quote") {
