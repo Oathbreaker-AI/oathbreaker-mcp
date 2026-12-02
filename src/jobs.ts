@@ -101,8 +101,19 @@ export function describeJob(job: any): string {
         lines.push("The files have expired and were deleted.");
         return lines.join("\n");
       }
+      lines.push(`Download links expire in 24 hours (call get_job again for fresh ones); the files are kept until ${when(result.files_expire_at)}.`);
+      const setup = result.setup;
+      if (setup?.ollama_command) {
+        lines.push(
+          "To run it on the user's computer (macOS or Linux, with Ollama installed), give them one of these to paste into a terminal. Each downloads what Ollama needs, checks every file, adds the model to Ollama with its chat format and tool calling set up, and tests it:",
+          `- Ollama: ${setup.ollama_command}`,
+          ...(setup.hermes_command ? [`- Ollama and Hermes Agent: ${setup.hermes_command}`] : []),
+          ...(setup.opencode_command ? [`- Ollama and OpenCode / OpenWork: ${setup.opencode_command} (this adds it to OpenCode's global config; for OpenWork, put the workspace folder's path at the end)`] : []),
+          ...(setup.agent_model ? [`Agents then use the model "${setup.agent_model}" (64K context), which the Hermes and OpenCode commands add to the "${setup.agent_provider ?? "oathbreaker-local"}" provider.`] : []),
+          "Or download the files:",
+        );
+      }
       lines.push(
-        `Download links expire in 24 hours (call get_job again for fresh ones); the files are kept until ${when(result.files_expire_at)}.`,
         result.gguf ? "The .gguf file alone is enough to run the model locally. The safetensors files, with the other files in the same folder, are the full model." : "Download every file into one folder; together they are the model.",
         ...files,
       );
@@ -182,7 +193,7 @@ export function registerJobTools(server: McpServer, deps: ServerDeps, h: Helpers
     "get_job",
     {
       title: "Check an abliteration job",
-      description: "Status of an Oathbreaker Cloud job: progress while it runs, then the before-and-after scores, download links with checksums and a one-line download command. Free.",
+      description: "Status of an Oathbreaker Cloud job: progress while it runs, then the before-and-after scores, download links with checksums, a one-line download command, and one-paste commands that set the model up in Ollama, Hermes Agent or OpenCode / OpenWork. Free.",
       inputSchema: z.object({ job_id: z.string().regex(JOB_ID).describe("The job ID from start_abliteration or list_jobs.") }),
       annotations: { readOnlyHint: true, openWorldHint: true },
       _meta: CARD_META,

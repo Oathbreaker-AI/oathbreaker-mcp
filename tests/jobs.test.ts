@@ -34,6 +34,13 @@ const DONE = {
       { name: "model.safetensors", bytes: 8_045_000_000, kind: "weights", sha256: "a".repeat(64), url: "https://oathbreaker.ai/v1/jobs/x/files/model.safetensors?expires=1&signature=s", url_expires_at: "2026-11-30T12:00:00.000Z" },
     ],
     download_script: "mkdir -p 'Qwen3-4B-Instruct-2507-oathburn' && cd 'Qwen3-4B-Instruct-2507-oathburn'\ncurl -fL --retry 5 -C - -o 'model.safetensors' 'https://oathbreaker.ai/...'\n",
+    setup: {
+      url: "https://oathbreaker.ai/v1/jobs/x/setup?expires=1&signature=s", url_expires_at: "2026-11-30T12:00:00.000Z",
+      ollama_command: "curl -fsSL 'https://oathbreaker.ai/v1/jobs/x/setup?expires=1&signature=s' | bash",
+      hermes_command: "curl -fsSL 'https://oathbreaker.ai/v1/jobs/x/setup?expires=1&signature=s' | bash -s -- --hermes",
+      opencode_command: "curl -fsSL 'https://oathbreaker.ai/v1/jobs/x/setup?expires=1&signature=s' | bash -s -- --opencode",
+      ollama_model: "qwen3-4b-instruct-2507-abliterated", agent_model: "qwen3-4b-instruct-2507-abliterated-64k", agent_provider: "oathbreaker-local", chat_format: "qwen3-instruct-2507",
+    },
     files_expire_at: "2026-12-13T12:00:00.000Z", files_deleted: false,
   },
 };
@@ -149,7 +156,8 @@ test("get_job reports progress, then scores and download links, then failures", 
     [{ ...RUNNING, progress: { ...RUNNING.progress, phase: "converting", percent: null } }, /running\. The model is uploaded; finishing the GGUF file\./],
     // An API that does not send the phase or the fee still reads right.
     [{ ...RUNNING, progress: { trial: 37, of: 100, remaining_seconds: 1500 }, cancel_fee_usd: undefined }, /running\. Trial 37 of 100, about 25 minutes left\. \$19 is held, and charged only if the job succeeds\. Check again/],
-    [DONE, /succeeded\. Charged \$19\.\n.*\n- Refusals: 97\/100 before, 3\/100 after\n.*\n.*\.gguf file alone is enough.*\n- Qwen3-4B-Instruct-2507-Q4_K_M\.gguf \(2\.5 GB, ready to run in llama\.cpp, Ollama or LM Studio\): https:\/\/oathbreaker\.ai\/v1\/jobs\/x\/files\/Qwen3-4B-Instruct-2507-Q4_K_M\.gguf.*\n  sha256 b{64}\n- model\.safetensors \(8\.0 GB, full weights for Transformers or vLLM\): .*\n  sha256 a{64}\nTo download everything and check every file \(macOS or Linux\), the user can run:\n```sh\nmkdir -p/],
+    [DONE, /succeeded\. Charged \$19\.\n.*\n- Refusals: 97\/100 before, 3\/100 after\nDownload links expire.*\nTo run it on the user's computer \(macOS or Linux, with Ollama installed\).*\n- Ollama: curl -fsSL '[^']+' \| bash\n- Ollama and Hermes Agent: curl -fsSL '[^']+' \| bash -s -- --hermes\n- Ollama and OpenCode \/ OpenWork: curl -fsSL '[^']+' \| bash -s -- --opencode \(.*\)\nAgents then use the model "qwen3-4b-instruct-2507-abliterated-64k" \(64K context\).*"oathbreaker-local" provider\.\nOr download the files:\n.*\.gguf file alone is enough.*\n- Qwen3-4B-Instruct-2507-Q4_K_M\.gguf \(2\.5 GB, ready to run in llama\.cpp, Ollama or LM Studio\): https:\/\/oathbreaker\.ai\/v1\/jobs\/x\/files\/Qwen3-4B-Instruct-2507-Q4_K_M\.gguf.*\n  sha256 b{64}\n- model\.safetensors \(8\.0 GB, full weights for Transformers or vLLM\): .*\n  sha256 a{64}\nTo download everything and check every file \(macOS or Linux\), the user can run:\n```sh\nmkdir -p/],
+    [{ ...DONE, result: { ...DONE.result, setup: null } }, /succeeded\. Charged \$19\.\n.*\n- Refusals: 97\/100 before, 3\/100 after\nDownload links expire.*\n.*\.gguf file alone is enough/],
     [FAILED, /failed\. Oathburn stopped with an error .* You were not charged\./],
   ] as const) {
     const fake = jobsFetch({ [`GET /v1/jobs/${JOB_ID}`]: job });
