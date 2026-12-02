@@ -92,7 +92,9 @@ test("quote shows the price and how to start, and sends only the documented fiel
   assert.ok(!result.isError, out);
   assert.match(out, /Price: \$19, fixed\./);
   assert.match(out, /charged only if the job succeeds/);
-  assert.match(out, new RegExp(`confirm the \\$19 price with the user, then call start_abliteration with quote_id "${QUOTE_ID}" and max_price_usd 19`));
+  assert.match(out, new RegExp(`show the user the \\$19 price, and once they agree, call start_abliteration with quote_id "${QUOTE_ID}" and max_price_usd 19`));
+  // The card gets the quote itself; the text above stays complete for clients without one.
+  assert.deepEqual(result.structuredContent, { kind: "quote", data: QUOTE });
   assert.match(out, /Success rule: Charged only if the target behavior falls by at least 50%/);
   assert.match(out, /You get: The full modified model \(safetensors\), a ready-to-run 4-bit GGUF/);
   assert.match(out, /Other presets \(quote again with preset\): noslop \(Plainer writing, fewer clichés\.\)\./);
@@ -200,4 +202,18 @@ test("API refusals come back as readable tool errors", async () => {
   const result = await client.callTool({ name: "quote_abliteration", arguments: { model: "meta-llama/Llama-3.1-8B" } });
   assert.equal(result.isError, true);
   assert.match(textOf(result), /Oathbreaker refused the request.*Gated models/);
+});
+
+test("quote and job tools point at the Oathbreaker Cloud card, which the server serves as an MCP App", async () => {
+  const { client } = await connect();
+  const { tools } = await client.listTools();
+  for (const name of ["quote_abliteration", "start_abliteration", "get_job", "cancel_job"]) {
+    assert.deepEqual((tools.find(tool => tool.name === name)!._meta as any)?.ui, { resourceUri: "ui://oathbreaker/cloud-card.html" }, name);
+  }
+  assert.equal((tools.find(tool => tool.name === "ask")!._meta as any)?.ui, undefined);
+  const read = await client.readResource({ uri: "ui://oathbreaker/cloud-card.html" });
+  const page = read.contents[0] as { mimeType?: string; text?: string };
+  assert.equal(page.mimeType, "text/html;profile=mcp-app");
+  assert.match(page.text!, /^<!doctype html>/);
+  assert.match(page.text!, /OATHBREAKER CLOUD/);
 });

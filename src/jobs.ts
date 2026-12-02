@@ -5,11 +5,20 @@
 // what was approved. Jobs run for tens of minutes, so start returns at once
 // and get_job reports progress.
 import type { McpServer } from "@modelcontextprotocol/server";
+import { RESOURCE_MIME_TYPE, registerAppResource } from "@modelcontextprotocol/ext-apps/server";
 import * as z from "zod";
+import { CLOUD_CARD_HTML } from "./ui/cloud-card-html.js";
 import { JOB_ID, JOB_PRESETS, LINKS, QUOTE_ID, buyCreditUrl } from "./catalog.js";
 import type { ServerDeps } from "./server.js";
 
-type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
+type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean; structuredContent?: Record<string, unknown> };
+
+// The on-brand card hosts that support MCP Apps (Claude among them) show for
+// these tools. The text result stays complete for every other client; the card
+// reads structuredContent ({ kind, data }) and follows a job with get_job.
+export const CLOUD_CARD_URI = "ui://oathbreaker/cloud-card.html";
+const CARD_META = { ui: { resourceUri: CLOUD_CARD_URI }, "ui/resourceUri": CLOUD_CARD_URI };
+const card = (kind: "quote" | "job", data: unknown, text: string) => ({ text, structured: { kind, data } as Record<string, unknown> });
 type Helpers = {
   text: (value: string, isError?: boolean) => ToolResult;
   missingKey: (mode: ServerDeps["mode"]) => ToolResult;
@@ -45,7 +54,7 @@ export function describeQuote(q: any): string {
   if (sizes.length) lines.push(`Prices by model size: ${sizes.map((s: any) => `up to ${billions(s.max_parameters)} parameters ${money(s.price_usd)}`).join(", ")}.`);
   if (q.can_start) {
     const price = q.start_with?.max_price_usd ?? q.price_usd;
-    lines.push(`To run it, confirm the ${money(price)} price with the user, then call start_abliteration with quote_id "${q.id}" and max_price_usd ${price}.`);
+    lines.push(`To run it, show the user the ${money(price)} price${q.runs_on?.summary ? " and what computer runs the result" : ""}, and once they agree, call start_abliteration with quote_id "${q.id}" and max_price_usd ${price}.`);
   } else {
     lines.push("This job can't start yet:", ...(q.blockers ?? []).map((b: any) => `- ${b.message}`));
     if ((q.blockers ?? []).some((b: any) => b.code === "insufficient_credit" || b.code === "purchase_required")) {
@@ -109,10 +118,19 @@ export function describeJob(job: any): string {
 
 export function registerJobTools(server: McpServer, deps: ServerDeps, h: Helpers) {
   const { api, mode } = deps;
-  const run = async (call: () => Promise<string>): Promise<ToolResult> => {
+  const run = async (call: () => Promise<string | { text: string; structured: Record<string, unknown> }>): Promise<ToolResult> => {
     if (!api.hasKey) return h.missingKey(mode);
-    try { return h.text(await call()); } catch (error) { return h.describeError(error); }
+    try {
+      const value = await call();
+      return typeof value === "string" ? h.text(value) : { ...h.text(value.text), structuredContent: value.structured };
+    } catch (error) { return h.describeError(error); }
   };
+
+  registerAppResource(server, "Oathbreaker Cloud card", CLOUD_CARD_URI, {
+    description: "Live card for Oathbreaker Cloud quotes and jobs: price, what computer runs the result, progress and the download commands.",
+    _meta: { ui: { prefersBorder: false } },
+  }, async () => ({ contents: [{ uri: CLOUD_CARD_URI, mimeType: RESOURCE_MIME_TYPE, text: CLOUD_CARD_HTML }] }));
+  const jobCard = async (job: Promise<any>) => { const value = await job; return card("job", value, describeJob(value)); };
 
   server.registerTool(
     "quote_abliteration",
@@ -122,7 +140,7 @@ export function registerJobTools(server: McpServer, deps: ServerDeps, h: Helpers
         "Get a fixed price and time estimate for abliterating an open-weight Hugging Face model on Oathbreaker Cloud (Oathbreaker's GPUs, running the Oathburn tool).",
         "Abliteration removes a model's refusals (or, with other presets, slop or sycophancy) without training; the result is the full modified model plus a ready-to-run GGUF file to download.",
         "Free: nothing is charged or held. Supports public, ungated text-generation models with an apache-2.0 or MIT license; the quote lists the sizes on offer.",
-        "Use the model's Hugging Face ID, like Qwen/Qwen3-4B-Instruct-2507. Show the user the price and success rule, then call start_abliteration if they agree.",
+        "Use the model's Hugging Face ID, like Qwen/Qwen3-4B-Instruct-2507. Show the user the price, the success rule and what computer runs the result at home, then call start_abliteration if they agree.",
       ].join(" "),
       inputSchema: z.object({
         model: z.string().min(3).max(193).describe("Hugging Face model ID, like Qwen/Qwen3-4B-Instruct-2507."),
@@ -130,10 +148,14 @@ export function registerJobTools(server: McpServer, deps: ServerDeps, h: Helpers
         revision: z.string().regex(/^[0-9a-f]{40}$/).optional().describe("A full commit hash to pin. Default: the latest commit."),
       }),
       annotations: { readOnlyHint: true, openWorldHint: true },
+      _meta: CARD_META,
     },
-    async (args, ctx) => run(async () => describeQuote(await api.jobs("POST", "/quote", {
-      model: args.model, ...(args.preset ? { preset: args.preset } : {}), ...(args.revision ? { revision: args.revision } : {}),
-    }, ctx.mcpReq.signal))),
+    async (args, ctx) => run(async () => {
+      const quote = await api.jobs("POST", "/quote", {
+        model: args.model, ...(args.preset ? { preset: args.preset } : {}), ...(args.revision ? { revision: args.revision } : {}),
+      }, ctx.mcpReq.signal);
+      return card("quote", quote, describeQuote(quote));
+    }),
   );
 
   server.registerTool(
@@ -151,8 +173,9 @@ export function registerJobTools(server: McpServer, deps: ServerDeps, h: Helpers
         max_price_usd: z.number().positive().max(10_000).describe("The price in US dollars the user approved, from the quote. The job is refused if it costs more."),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+      _meta: CARD_META,
     },
-    async (args, ctx) => run(async () => describeJob(await api.jobs("POST", "", { quote_id: args.quote_id, max_price_usd: args.max_price_usd }, ctx.mcpReq.signal))),
+    async (args, ctx) => run(() => jobCard(api.jobs("POST", "", { quote_id: args.quote_id, max_price_usd: args.max_price_usd }, ctx.mcpReq.signal))),
   );
 
   server.registerTool(
@@ -162,8 +185,9 @@ export function registerJobTools(server: McpServer, deps: ServerDeps, h: Helpers
       description: "Status of an Oathbreaker Cloud job: progress while it runs, then the before-and-after scores, download links with checksums and a one-line download command. Free.",
       inputSchema: z.object({ job_id: z.string().regex(JOB_ID).describe("The job ID from start_abliteration or list_jobs.") }),
       annotations: { readOnlyHint: true, openWorldHint: true },
+      _meta: CARD_META,
     },
-    async (args, ctx) => run(async () => describeJob(await api.jobs("GET", `/${args.job_id}`, undefined, ctx.mcpReq.signal))),
+    async (args, ctx) => run(() => jobCard(api.jobs("GET", `/${args.job_id}`, undefined, ctx.mcpReq.signal))),
   );
 
   server.registerTool(
@@ -189,8 +213,9 @@ export function registerJobTools(server: McpServer, deps: ServerDeps, h: Helpers
       description: "Cancel an Oathbreaker Cloud job. Free while it is waiting for a GPU. Once running, it costs $3 plus the GPU time the job has used, never more than the job's price, and the rest of the hold is released; get_job says what cancelling would cost right now. Tell the user that fee before cancelling a running job.",
       inputSchema: z.object({ job_id: z.string().regex(JOB_ID).describe("The job to cancel.") }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+      _meta: CARD_META,
     },
-    async (args, ctx) => run(async () => describeJob(await api.jobs("POST", `/${args.job_id}/cancel`, undefined, ctx.mcpReq.signal))),
+    async (args, ctx) => run(() => jobCard(api.jobs("POST", `/${args.job_id}/cancel`, undefined, ctx.mcpReq.signal))),
   );
 
   server.registerTool(

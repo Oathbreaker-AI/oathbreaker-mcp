@@ -27,6 +27,8 @@ Calls are charged to your prepaid credit at the [standard token rates](https://o
 
 Defaults for `ask`: model `oathbreaker-glm-5.3-flash`, low reasoning effort, 4,096 output tokens, answer only.
 
+**The Oathbreaker Cloud card.** In apps that support [MCP Apps](https://modelcontextprotocol.io/docs/extensions/apps) (Claude among them), `quote_abliteration`, `start_abliteration`, `get_job` and `cancel_job` also show an interactive card in the chat: the quote with its price, what computer runs the result at home and a Start button (which sends your yes to the agent, so the app's own approval still applies), then a live progress bar that refreshes itself every 20 seconds, and at the end the before-and-after scores with copy buttons for the download command and the Ollama commands. Other clients get the same information as text. The card's source is `ui/`; `npm run build:ui` bundles it into `src/ui/cloud-card-html.ts`.
+
 Oathbreaker Cloud jobs need two things first: a completed credit purchase on the account, and jobs switched on for the key, with a daily spending cap ($50 by default). Signing in through the browser offers to switch them on; for a key you made yourself, use the console's Jobs tab. Starting a job always takes two calls, quote then start with the quote ID and approved price, so the agent sees the price before any credit is held. Jobs are in a private beta.
 
 ## Connect
