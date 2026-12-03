@@ -2,6 +2,8 @@
 // request validation all stay on oathbreaker.ai; this file only forwards the
 // caller's key and reads the answer.
 
+import type { ToolCall } from "./tool-calls.js";
+
 export type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
 export interface PublicModel {
@@ -182,6 +184,21 @@ export class OathbreakerApi {
     });
     if (!response.ok) throw await toApiError(response);
     return response.json();
+  }
+
+  /**
+   * Hosted server only: counts one tool call for this key's account (the tool's
+   * name, how it ended, the API's error code and the duration; nothing else).
+   */
+  async reportToolCall(call: ToolCall, signal?: AbortSignal): Promise<void> {
+    if (!this.options.apiKey) return;
+    const response = await this.fetcher(`${this.base}/api/mcp/tool-calls`, {
+      method: "POST",
+      headers: this.headers({ accept: "application/json", "content-type": "application/json" }),
+      body: JSON.stringify({ tool: call.tool, result: call.result, ...(call.code ? { code: call.code } : {}), ms: Math.max(0, Math.round(call.ms)) }),
+      signal,
+    });
+    await response.body?.cancel();
   }
 
   private headers(extra: Record<string, string>) {

@@ -192,11 +192,11 @@ test("a start refused for credit passes on the API's own link", async () => {
 test("add_credits links the console's checkout, with the amount and a sign-up path", async () => {
   const { client } = await connect({ apiKey: "ob_sk_test" });
   const out = textOf(await client.callTool({ name: "add_credits", arguments: { amount_usd: 14 } }));
-  assert.match(out, /Add credit here: https:\/\/oathbreaker\.ai\/dashboard\?buy=14#get-credit/);
+  assert.match(out, /Add credit here: https:\/\/oathbreaker\.ai\/dashboard\?buy=14&from=mcp#get-credit/);
   assert.match(out, /Automatic top-up/);
   const { client: anon } = await connect({ mode: "hosted" });
   const anonOut = textOf(await anon.callTool({ name: "add_credits", arguments: {} }));
-  assert.match(anonOut, /https:\/\/oathbreaker\.ai\/dashboard#get-credit/);
+  assert.match(anonOut, /https:\/\/oathbreaker\.ai\/dashboard\?from=mcp#get-credit/);
   assert.match(anonOut, /No account yet\? The same link signs them up first\. Then reconnect Oathbreaker/);
   const { client: local } = await connect({ mode: "local" });
   assert.match(textOf(await local.callTool({ name: "add_credits", arguments: {} })), /OATHBREAKER_API_KEY/);

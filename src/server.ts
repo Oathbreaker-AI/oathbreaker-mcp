@@ -4,6 +4,7 @@ import { ApiError, type Catalog, type ChatUsage, type OathbreakerApi, type Publi
 import { DEFAULT_EFFORT, DEFAULT_MAX_TOKENS, DEFAULT_MODEL, EFFORTS, LINKS, MCP_SLOTS_PER_KEY, MODEL_NOTES, buyCreditUrl } from "./catalog.js";
 import { registerJobTools } from "./jobs.js";
 import type { SlotLimiter } from "./limiter.js";
+import { tagOutcome, trackToolCalls, type ToolCall } from "./tool-calls.js";
 
 export interface ServerDeps {
   api: OathbreakerApi;
@@ -13,6 +14,8 @@ export interface ServerDeps {
   mode: "hosted" | "local";
   /** Hosted only: the key came from the OAuth sign-in rather than a header. */
   signedIn?: boolean;
+  /** Hosted only: told how each tool call ended (see tool-calls.ts). */
+  onToolCall?: (call: ToolCall) => void;
 }
 
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
@@ -44,9 +47,9 @@ const text = (value: string, isError = false): ToolResult => ({ content: [{ type
 
 function missingKey(mode: ServerDeps["mode"]): ToolResult {
   if (mode === "hosted") {
-    return text(`Connect your Oathbreaker account to use this tool: reconnect https://oathbreaker.ai/mcp in this app and sign in (or sign up) in the browser window it opens. Setup: ${LINKS.setup}`, true);
+    return tagOutcome(text(`Connect your Oathbreaker account to use this tool: reconnect https://oathbreaker.ai/mcp in this app and sign in (or sign up) in the browser window it opens. Setup: ${LINKS.setup}`, true), "missing_key");
   }
-  return text(`Add your Oathbreaker API key to use this tool: set the OATHBREAKER_API_KEY environment variable for this server. No account yet? Sign up at ${LINKS.signup}, add credit, then create a key at ${LINKS.keys}. Setup: ${LINKS.setup}`, true);
+  return tagOutcome(text(`Add your Oathbreaker API key to use this tool: set the OATHBREAKER_API_KEY environment variable for this server. No account yet? Sign up at ${LINKS.signup}, add credit, then create a key at ${LINKS.keys}. Setup: ${LINKS.setup}`, true), "missing_key");
 }
 
 function usd(value: number) {
@@ -63,6 +66,16 @@ export function listPriceCost(usage: ChatUsage, model: PublicModel) {
 }
 
 export function describeErrorFor(error: unknown, signedIn = false, jobs = false): ToolResult {
+  const result = describeErrorText(error, signedIn, jobs);
+  if (error instanceof ApiError) {
+    const outcome = error.status === 401 ? "unauthorized" : error.status === 402 ? "insufficient_credit" : error.status === 429 ? "rate_limited"
+      : error.status >= 400 && error.status < 500 ? "refused" : "server_error";
+    return tagOutcome(result, outcome, error.code);
+  }
+  return tagOutcome(result, error instanceof Error && error.name === "AbortError" ? "cancelled" : "unreachable");
+}
+
+function describeErrorText(error: unknown, signedIn: boolean, jobs: boolean): ToolResult {
   if (error instanceof ApiError) {
     const ref = error.requestId ? ` (request ${error.requestId})` : "";
     switch (error.status) {
@@ -99,6 +112,8 @@ export function createServer(deps: ServerDeps): McpServer {
       instructions: "Oathbreaker serves abliterated models through a prepaid API. Use `ask` for a second model's answer, `list_models` to see models and prices, `get_balance` to check credit and `add_credits` for a link to add more. To abliterate an open-weight model on Oathbreaker Cloud (Oathbreaker's GPUs), use `quote_abliteration`, then `start_abliteration` with the quote ID and the approved price once the user agrees, then `get_job` to follow it and get the download links.",
     },
   );
+  // Before any tool is registered, so every tool is counted.
+  if (deps.onToolCall) trackToolCalls(server, deps.onToolCall);
 
   server.registerTool(
     "ask",
@@ -129,13 +144,13 @@ export function createServer(deps: ServerDeps): McpServer {
       }
       const model = models.find(item => item.model === modelId);
       if (!model) {
-        return text(`Unknown model "${modelId}". Available: ${models.map(item => item.model).join(", ") || "none listed right now"}. Call list_models for prices.`, true);
+        return tagOutcome(text(`Unknown model "${modelId}". Available: ${models.map(item => item.model).join(", ") || "none listed right now"}. Call list_models for prices.`, true), "unknown_model");
       }
-      if (!model.inferenceReady) return text(`${modelId} is temporarily unavailable. Choose another model from list_models.`, true);
+      if (!model.inferenceReady) return tagOutcome(text(`${modelId} is temporarily unavailable. Choose another model from list_models.`, true), "model_unavailable");
 
       const release = await limiter.acquire();
       if (!release) {
-        return text(`${MCP_SLOTS_PER_KEY} Oathbreaker answers are already running for this API key through MCP. Wait for one to finish, then try again.`, true);
+        return tagOutcome(text(`${MCP_SLOTS_PER_KEY} Oathbreaker answers are already running for this API key through MCP. Wait for one to finish, then try again.`, true), "busy");
       }
 
       const progressToken = ctx.mcpReq._meta?.progressToken;
@@ -205,7 +220,7 @@ export function createServer(deps: ServerDeps): McpServer {
     async (_args, ctx) => {
       try {
         const { models, memberPercentOff } = await catalog(api, ctx.mcpReq.signal);
-        if (!models.length) return text("No models are listed right now. Try again shortly.", true);
+        if (!models.length) return tagOutcome(text("No models are listed right now. Try again shortly.", true), "no_models");
         const lines = models.map(model => {
           const status = model.inferenceReady ? "" : " (temporarily unavailable)";
           const note = MODEL_NOTES[model.model] ? ` ${MODEL_NOTES[model.model]}` : "";
