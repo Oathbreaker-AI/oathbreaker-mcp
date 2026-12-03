@@ -21,9 +21,15 @@ export const LINKS = {
   signup: `${SITE}/sign-up`,
 };
 
-/** The console's one-time purchase, with an amount preselected when given. */
+/**
+ * The console's one-time purchase, with an amount preselected when given.
+ * "from=mcp" lets the site count a purchase as begun through MCP (only for
+ * people who allow analytics there); it carries nothing about the person.
+ */
 export function buyCreditUrl(amountUsd?: number) {
-  return `${SITE}/dashboard${amountUsd ? `?buy=${Math.ceil(amountUsd)}` : ""}#get-credit`;
+  const params = new URLSearchParams(amountUsd ? { buy: String(Math.ceil(amountUsd)) } : {});
+  params.set("from", "mcp");
+  return `${SITE}/dashboard?${params}#get-credit`;
 }
 
 export const JOB_PRESETS = ["refusals", "noslop", "nosyco"] as const;

@@ -2,6 +2,7 @@ import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { OathbreakerApi, type FetchLike } from "../src/api.ts";
 import { LocalLimiter, type SlotLimiter } from "../src/limiter.ts";
 import { createServer, resetCatalogCache } from "../src/server.ts";
+import type { ToolCall } from "../src/tool-calls.ts";
 
 export const CONFIG = {
   models: [
@@ -71,11 +72,11 @@ export function defaultChunks() {
   ];
 }
 
-export async function connect(options: { apiKey?: string; fake?: ReturnType<typeof fakeFetch>; limiter?: SlotLimiter; mode?: "hosted" | "local" } = {}) {
+export async function connect(options: { apiKey?: string; fake?: ReturnType<typeof fakeFetch>; limiter?: SlotLimiter; mode?: "hosted" | "local"; onToolCall?: (call: ToolCall) => void } = {}) {
   resetCatalogCache();
   const fake = options.fake ?? fakeFetch();
   const api = new OathbreakerApi({ baseUrl: "https://oathbreaker.test", apiKey: options.apiKey, userAgent: "oathbreaker-mcp/test", fetch: fake.fetcher });
-  const server = createServer({ api, limiter: options.limiter ?? new LocalLimiter(2), version: "1.0.0", mode: options.mode ?? "local" });
+  const server = createServer({ api, limiter: options.limiter ?? new LocalLimiter(2), version: "1.0.0", mode: options.mode ?? "local", onToolCall: options.onToolCall });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await server.connect(serverTransport);
   const client = new Client({ name: "test-client", version: "1.0.0" });

@@ -124,7 +124,7 @@ Use a separate API key for each app, so you can revoke one in the console withou
 
 ## Privacy
 
-The hosted server is a thin client of Oathbreaker's public API: it forwards your key to `https://oathbreaker.ai/v1/...` and returns the answer. Its code logs nothing about your requests; the API bills and handles them exactly as if you had called it directly. When you sign in through the browser, it keeps the app's registration and your sign-in in Cloudflare KV: tokens only as hashes, and the API key it created encrypted with a key that only your app's token unlocks. See the [privacy policy](https://oathbreaker.ai/privacy).
+The hosted server is a thin client of Oathbreaker's public API: it forwards your key to `https://oathbreaker.ai/v1/...` and returns the answer. It keeps no prompt or answer; the API bills and handles them exactly as if you had called it directly. After each tool call, the hosted server tells the API, with your key, which tool ran, whether it worked (or Oathbreaker's error code if not) and how long it took; Oathbreaker counts these per account and key and deletes the counts after 30 days. The npm package you run yourself sends no such report. When you sign in through the browser, it keeps the app's registration and your sign-in in Cloudflare KV: tokens only as hashes, and the API key it created encrypted with a key that only your app's token unlocks. See the [privacy policy](https://oathbreaker.ai/privacy).
 
 ## Acceptable use
 

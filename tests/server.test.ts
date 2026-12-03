@@ -103,7 +103,7 @@ test("ask notes when the answer stopped at max_tokens", async () => {
 
 test("ask explains credit, key and rate-limit errors from the API", async () => {
   const cases = [
-    { status: 402, code: "insufficient_credit", message: "Add credit to continue.", expect: /Not enough Oathbreaker credit.*Add credit to continue\..*https:\/\/oathbreaker\.ai\/dashboard#get-credit.*add_credits/ },
+    { status: 402, code: "insufficient_credit", message: "Add credit to continue.", expect: /Not enough Oathbreaker credit.*Add credit to continue\..*https:\/\/oathbreaker\.ai\/dashboard\?from=mcp#get-credit.*add_credits/ },
     { status: 401, code: "invalid_api_key", message: "Invalid key.", expect: /rejected the API key.*https:\/\/oathbreaker\.ai\/dashboard/ },
     { status: 429, code: "rate_limited", message: "Too many requests.", retryAfter: "30", expect: /rate-limiting.*Try again in 30 seconds/ },
     { status: 400, code: "invalid_request", message: "max_tokens is too large.", expect: /refused the request.*max_tokens is too large/ },
@@ -156,7 +156,7 @@ test("a failed ask still gives its slot back", async () => {
 test("get_balance shows available and held credit, and flags low credit", async () => {
   const { client } = await connect({ apiKey: "ob_sk_test" });
   const out = textOf(await client.callTool({ name: "get_balance", arguments: {} }));
-  assert.match(out, /Available: \$12\.25\. Held for running answers: \$0\.25\. Balance: \$12\.50\. Add more at https:\/\/oathbreaker\.ai\/dashboard#get-credit/);
+  assert.match(out, /Available: \$12\.25\. Held for running answers: \$0\.25\. Balance: \$12\.50\. Add more at https:\/\/oathbreaker\.ai\/dashboard\?from=mcp#get-credit/);
 
   const low = fakeFetch({ balance: { balance_usd: 0.5, held_usd: 0, available_usd: 0.5 } });
   const { client: lowClient } = await connect({ apiKey: "ob_sk_test", fake: low });

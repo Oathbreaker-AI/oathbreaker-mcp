@@ -12,7 +12,8 @@
 // trades it (with a PKCE verifier only this Worker holds) for a new API key
 // named after the client, and finishes the OAuth flow. The key is stored only
 // inside the encrypted grant in OAUTH_KV; tokens and codes are kept as hashes.
-// Nothing about the request is logged.
+// Nothing about the request is logged. After each tool call the site is told,
+// with the caller's key, which tool ran, how it ended and how long it took.
 import { DurableObject } from "cloudflare:workers";
 import { OAuthProvider, AuthorizationError, authorizationErrorRedirect, type AuthRequest, type OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { createMcpHandler } from "agents/mcp/server";
@@ -20,6 +21,7 @@ import { OathbreakerApi, type FetchLike } from "./api.js";
 import { LINKS, MCP_SLOTS_PER_KEY, SITE } from "./catalog.js";
 import { unlimited, type Release, type SlotLimiter } from "./limiter.js";
 import { createServer } from "./server.js";
+import type { ToolCall } from "./tool-calls.js";
 import { VERSION } from "./version.js";
 
 export interface Env {
@@ -42,6 +44,8 @@ type PendingSignIn = { request: AuthRequest; verifier: string };
 
 /** A slot is freed after this long even if its request never released it. */
 const SLOT_LEASE_MS = 15 * 60_000;
+/** A tool-call count that hasn't reached the site by then is dropped. */
+const REPORT_TIMEOUT_MS = 5_000;
 /** A sign-in started at /mcp-oauth/authorize must finish within this. */
 const SIGN_IN_TTL_SECONDS = 10 * 60;
 const DAY_SECONDS = 86_400;
@@ -138,7 +142,11 @@ function page(status: number, title: string, message: string) {
 async function serveMcp(request: Request, env: Env, ctx: ExecutionContext, key: string | undefined, signedIn: boolean): Promise<Response> {
   const limiter = key ? new DurableLimiter(env.KEY_SLOTS.get(env.KEY_SLOTS.idFromName(await sha256Hex(key)))) : unlimited;
   const api = new OathbreakerApi({ baseUrl: apiBase(env), apiKey: key, userAgent: `oathbreaker-mcp/${VERSION} (hosted)`, fetch: siteFetch(env) });
-  const handler = createMcpHandler(() => createServer({ api, limiter, version: VERSION, mode: "hosted", signedIn }), {
+  // After each tool call, count it on the site with the caller's own key: the
+  // tool, how it ended and how long it took (see tool-calls.ts). It runs after
+  // the answer is sent and a failure is ignored. Without a key there is no account to count it for.
+  const onToolCall = key ? (call: ToolCall) => ctx.waitUntil(api.reportToolCall(call, AbortSignal.timeout(REPORT_TIMEOUT_MS)).catch(() => {})) : undefined;
+  const handler = createMcpHandler(() => createServer({ api, limiter, version: VERSION, mode: "hosted", signedIn, onToolCall }), {
     route: new URL(request.url).pathname,
     corsOptions: CORS,
     // Authentication is a header (an API key or an OAuth access token), never
