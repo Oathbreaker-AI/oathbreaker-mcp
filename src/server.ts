@@ -36,7 +36,7 @@ export function resetCatalogCache() {
 }
 
 const ASK_DESCRIPTION = [
-  "Ask an Oathbreaker abliterated model (GLM-5.3, DeepSeek V4.1 Flash or Kimi K3.1 Pro) and get its answer as text.",
+  "Ask an Oathbreaker abliterated model (GLM-5.3, DeepSeek V4.1 Flash, Kimi K3.1 Pro or Qwen4-35B-A3B) and get its answer as text.",
   "Use it as a second model for security research on systems you own or are authorized to test, red-team and evaluation prompts, and creative or research writing.",
   `Lawful use only (${LINKS.terms}).`,
   "Each call is charged to the user's prepaid Oathbreaker credit at standard token rates; the result reports the tokens used and the cost.",

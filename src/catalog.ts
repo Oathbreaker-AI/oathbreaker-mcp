@@ -42,6 +42,7 @@ export const MODEL_NOTES: Record<string, string> = {
   "oathbreaker-deepseek-v4.1-flash": "Low-cost alternative with a different style; good for a second opinion.",
   "oathbreaker-deepseek-v4.1-flash-fast": "DeepSeek V4.1 Flash on faster serving, at a slightly higher price.",
   "oathbreaker-kimi-k3.1-pro": "Most capable model for hard reasoning and agentic work; highest price.",
+  "oathbreaker-qwen4-35b-a3b": "Lowest price; a light agent model for background, bulk and cheap tasks.",
 };
 
 export const EFFORTS = ["low", "high", "max"] as const;

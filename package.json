@@ -1,7 +1,7 @@
 {
   "name": "oathbreaker-mcp",
   "version": "1.4.0",
-  "description": "MCP server for Oathbreaker: ask abliterated GLM, DeepSeek and Kimi models from Claude Code, Codex, Cursor, OpenCode and other MCP clients.",
+  "description": "MCP server for Oathbreaker: ask abliterated GLM, DeepSeek, Kimi and Qwen models from Claude Code, Codex, Cursor, OpenCode and other MCP clients.",
   "mcpName": "ai.oathbreaker/oathbreaker",
   "type": "module",
   "bin": {
