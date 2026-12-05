@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "ai.oathbreaker/oathbreaker",
   "title": "Oathbreaker",
-  "description": "Ask abliterated GLM, DeepSeek and Kimi models: a second model for security research and writing.",
+  "description": "Ask abliterated GLM, DeepSeek, Kimi and Qwen models: a second model for security research and writing.",
   "websiteUrl": "https://oathbreaker.ai/agents/mcp",
   "repository": {
     "url": "https://github.com/Oathbreaker-AI/oathbreaker-mcp",
