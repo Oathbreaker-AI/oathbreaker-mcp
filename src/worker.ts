@@ -18,6 +18,7 @@ import { DurableObject } from "cloudflare:workers";
 import { OAuthProvider, AuthorizationError, authorizationErrorRedirect, type AuthRequest, type OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { createMcpHandler } from "agents/mcp/server";
 import { OathbreakerApi, type FetchLike } from "./api.js";
+import { browserRedirect } from "./browser-redirect.js";
 import { LINKS, MCP_SLOTS_PER_KEY, SITE } from "./catalog.js";
 import { unlimited, type Release, type SlotLimiter } from "./limiter.js";
 import { createServer } from "./server.js";
@@ -290,8 +291,9 @@ export default {
     const isOAuth = url.pathname.startsWith("/mcp-oauth/") || url.pathname.startsWith("/.well-known/oauth-authorization-server") || url.pathname.startsWith("/.well-known/oauth-protected-resource");
     if (!isMcp && !isOAuth) return NOT_FOUND();
     if (isMcp) {
-      // A person opening the URL in a browser gets the setup page.
-      if (request.method === "GET" && (request.headers.get("accept") ?? "").includes("text/html")) return Response.redirect(LINKS.setup, 302);
+      // A person opening the URL in a browser gets the setup page (see browser-redirect.ts).
+      const toSetup = browserRedirect(request, LINKS.setup);
+      if (toSetup) return toSetup;
       // An API key in a header works as it always has, without OAuth.
       const key = apiKeyFrom(request);
       if (key && !isOAuthToken(key)) return serveMcp(request, env, ctx, key, false);
