@@ -41,6 +41,7 @@ export const MODEL_NOTES: Record<string, string> = {
   "oathbreaker-glm-5.3-flash": "Fast and low-cost; the default for quick questions.",
   "oathbreaker-deepseek-v4.1-flash": "Low-cost alternative with a different style; good for a second opinion.",
   "oathbreaker-deepseek-v4.1-flash-fast": "DeepSeek V4.1 Flash on faster serving, at a slightly higher price.",
+  "oathbreaker-deepseek-v4.1-flash-1214": "DeepSeek's December 2026 V4.1 Flash 1214 checkpoint, pinned for coding agents and parallel tool calling.",
   "oathbreaker-kimi-k3.1-pro": "Most capable model for hard reasoning and agentic work; highest price.",
   "oathbreaker-qwen4-35b-a3b": "Lowest price; a light agent model for background, bulk and cheap tasks.",
 };
