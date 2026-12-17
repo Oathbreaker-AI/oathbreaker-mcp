@@ -108,7 +108,7 @@ try {
 
   await check("hosted: a browser visit to /mcp redirects to the setup page", async () => {
     const r = await fetch(`${base}/mcp`, { headers: { accept: "text/html" }, redirect: "manual" });
-    assert.equal(r.status, 302);
+    assert.equal(r.status, 308);
     assert.equal(r.headers.get("location"), "https://oathbreaker.ai/agents/mcp");
   });
 
