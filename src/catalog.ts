@@ -37,7 +37,8 @@ export const JOB_ID = /^job_[A-Za-z0-9]{24}$/;
 export const QUOTE_ID = /^jq_[A-Za-z0-9]{24}$/;
 
 export const MODEL_NOTES: Record<string, string> = {
-  "oathbreaker-glm-5.3": "Strongest general model for coding, analysis and long answers.",
+  "oathbreaker-glm-5.4": "Z.ai's newest GLM, built for long coding and agent tasks; same price as GLM-5.3.",
+  "oathbreaker-glm-5.3": "Strong general model for everyday coding, analysis and long answers.",
   "oathbreaker-glm-5.3-flash": "Fast and low-cost; the default for quick questions.",
   "oathbreaker-deepseek-v4.1-flash": "Low-cost alternative with a different style; good for a second opinion.",
   "oathbreaker-deepseek-v4.1-flash-fast": "DeepSeek V4.1 Flash on faster serving, at a slightly higher price.",
