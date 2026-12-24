@@ -15,3 +15,8 @@ test("version, registry name and package name agree across package.json, server.
   assert.equal(npm.version, pkg.version);
   assert.equal(serverJson.remotes[0].url, "https://oathbreaker.ai/mcp");
 });
+
+test("server.json fits the MCP Registry's 100-character limits", () => {
+  assert.ok(serverJson.description.length <= 100, `description is ${serverJson.description.length} characters`);
+  assert.ok(serverJson.title.length <= 100);
+});
