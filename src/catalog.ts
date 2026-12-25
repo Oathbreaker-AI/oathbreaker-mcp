@@ -48,4 +48,3 @@ export const MODEL_NOTES: Record<string, string> = {
 };
 
 export const EFFORTS = ["low", "high", "max"] as const;
-export type Effort = (typeof EFFORTS)[number];
