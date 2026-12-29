@@ -9,6 +9,7 @@ export const CONFIG = {
     { model: "oathbreaker-glm-5.3", name: "Oathbreaker — GLM-5.3 Abliterated", inferenceReady: true, inputPerMillion: 3, cachedInputPerMillion: 0.3, outputPerMillion: 4, maxOutputTokens: 32768, contextLimit: 131072, toolCalling: true, reasoning: true },
     { model: "oathbreaker-glm-5.3-flash", name: "Oathbreaker Flash — GLM-5.3 Flash Abliterated", inferenceReady: true, inputPerMillion: 0.4, cachedInputPerMillion: 0.04, outputPerMillion: 1.2, maxOutputTokens: 32768, contextLimit: 131072, toolCalling: true, reasoning: true },
     { model: "oathbreaker-kimi-k3.1-pro", name: "Oathbreaker Kimi — K3.1 Pro Abliterated", inferenceReady: false, inputPerMillion: 4.5, cachedInputPerMillion: 0.45, outputPerMillion: 9, maxOutputTokens: 24576, contextLimit: 131072, toolCalling: true, reasoning: true },
+    { model: "oathbreaker-hy4.1-flash", name: "Oathbreaker Hy — Hy4.1 Flash Abliterated", inferenceReady: true, inputPerMillion: 0.16, cachedInputPerMillion: 0.02, outputPerMillion: 0.48, maxOutputTokens: 32768, contextLimit: 713765, toolCalling: true, reasoning: true },
   ],
   membership: { memberPricePercent: 75, percentOff: 25 },
 };
