@@ -81,6 +81,16 @@ test("ask uses the chosen model, effort, output cap and temperature", async () =
   assert.equal(body.temperature, 0.2);
 });
 
+test("ask gives a model that reasons at length more room when max_tokens is left out", async () => {
+  const { client, calls } = await connect({ apiKey: "ob_sk_test" });
+  await client.callTool({ name: "ask", arguments: { prompt: "hi", model: "oathbreaker-hy4.1-flash" } });
+  await client.callTool({ name: "ask", arguments: { prompt: "hi", model: "oathbreaker-hy4.1-flash", max_tokens: 500 } });
+  const sent = calls.filter(call => call.url.endsWith("/v1/chat/completions")).map(call => call.body.max_tokens);
+  assert.deepEqual(sent, [16_384, 500]);
+  const { tools } = await client.listTools();
+  assert.match((tools.find(tool => tool.name === "ask")!.inputSchema as any).properties.max_tokens.description, /Default: 4096, or 16384 on oathbreaker-hy4\.1-flash\./);
+});
+
 test("ask refuses an unknown or unavailable model before spending anything", async () => {
   const { client, calls } = await connect({ apiKey: "ob_sk_test" });
   const unknown = await client.callTool({ name: "ask", arguments: { prompt: "hi", model: "gpt-9" } });

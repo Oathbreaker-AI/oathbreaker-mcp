@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { ApiError, type Catalog, type ChatUsage, type OathbreakerApi, type PublicModel } from "./api.js";
-import { DEFAULT_EFFORT, DEFAULT_MAX_TOKENS, DEFAULT_MODEL, EFFORTS, LINKS, MCP_SLOTS_PER_KEY, MODEL_NOTES, buyCreditUrl } from "./catalog.js";
+import { DEFAULT_EFFORT, DEFAULT_MAX_TOKENS, DEFAULT_MODEL, EFFORTS, LINKS, MCP_SLOTS_PER_KEY, MODEL_MAX_TOKENS, MODEL_NOTES, buyCreditUrl, defaultMaxTokens } from "./catalog.js";
 import { registerJobTools } from "./jobs.js";
 import type { SlotLimiter } from "./limiter.js";
 import { tagOutcome, trackToolCalls, type ToolCall } from "./tool-calls.js";
@@ -36,7 +36,7 @@ export function resetCatalogCache() {
 }
 
 const ASK_DESCRIPTION = [
-  "Ask an Oathbreaker abliterated model (GLM-5.4, GLM-5.3, DeepSeek V4.1 Flash, Kimi K3.1 Pro or Qwen4-35B-A3B) and get its answer as text.",
+  "Ask an Oathbreaker abliterated model (GLM-5.4, GLM-5.3, DeepSeek V4.1 Flash, Kimi K3.1 Pro, Qwen4-35B-A3B or Hy4.1 Flash) and get its answer as text.",
   "Use it as a second model for security research on systems you own or are authorized to test, red-team and evaluation prompts, and creative or research writing.",
   `Lawful use only (${LINKS.terms}).`,
   "Each call is charged to the user's prepaid Oathbreaker credit at standard token rates; the result reports the tokens used and the cost.",
@@ -125,7 +125,7 @@ export function createServer(deps: ServerDeps): McpServer {
         system: z.string().max(100_000).optional().describe("Optional system prompt."),
         model: z.string().max(100).optional().describe(`Model ID from list_models. Default: ${DEFAULT_MODEL}.`),
         reasoning_effort: z.enum(EFFORTS).optional().describe(`How long the model thinks before answering. Default: ${DEFAULT_EFFORT}.`),
-        max_tokens: z.number().int().min(1).max(65_536).optional().describe(`Most tokens the model may write, including its reasoning. Default: ${DEFAULT_MAX_TOKENS}.`),
+        max_tokens: z.number().int().min(1).max(65_536).optional().describe(`Most tokens the model may write, including its reasoning. Default: ${DEFAULT_MAX_TOKENS}${Object.entries(MODEL_MAX_TOKENS).map(([model, tokens]) => `, or ${tokens} on ${model}`).join("")}.`),
         temperature: z.number().min(0).max(2).optional(),
         include_reasoning: z.boolean().optional().describe("Also return the model's reasoning. Default: false."),
       }),
@@ -168,7 +168,7 @@ export function createServer(deps: ServerDeps): McpServer {
 
       try {
         await progress(`Asking ${modelId}`);
-        const maxTokens = args.max_tokens ?? DEFAULT_MAX_TOKENS;
+        const maxTokens = args.max_tokens ?? defaultMaxTokens(modelId);
         const result = await api.chat(
           {
             model: modelId,

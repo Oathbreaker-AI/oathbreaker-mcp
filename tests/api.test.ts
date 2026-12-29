@@ -95,7 +95,7 @@ test("never sends a key it was not given, and drops malformed catalog entries", 
   } });
   const catalog = await api.catalog();
   assert.equal(seen.authorization, undefined);
-  assert.equal(catalog.models.length, 3);
+  assert.equal(catalog.models.length, CONFIG.models.length);
   assert.equal(catalog.memberPercentOff, 25);
 });
 
