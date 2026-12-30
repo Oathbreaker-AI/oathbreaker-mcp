@@ -2,7 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/oathbreaker-mcp)](https://www.npmjs.com/package/oathbreaker-mcp) [![Oathbreaker MCP server on Glama](https://glama.ai/mcp/servers/Oathbreaker-AI/oathbreaker-mcp/badges/score.svg)](https://glama.ai/mcp/servers/Oathbreaker-AI/oathbreaker-mcp)
 
-Ask [Oathbreaker](https://oathbreaker.ai)'s abliterated models (GLM-5.4, GLM-5.3, DeepSeek V4.1 Flash, Kimi K3.1 Pro, Qwen4-35B-A3B and Hy4.1 Flash) from Claude Code, Codex, Cursor, OpenCode or any other MCP client. Keep the main model you already use, and call Oathbreaker as a second model for security research on systems you own or are authorized to test, red-team and evaluation prompts, and creative or research writing.
+Ask [Oathbreaker](https://oathbreaker.ai)'s abliterated models (GLM-5.4, GLM-5.3, DeepSeek V4.1 Flash, Kimi K3.1 Pro, Qwen4-35B-A3B, Hy4.1 Flash and Muse Glimmer 1.5) from Claude Code, Codex, Cursor, OpenCode or any other MCP client. Keep the main model you already use, and call Oathbreaker as a second model for security research on systems you own or are authorized to test, red-team and evaluation prompts, and creative or research writing.
 
 - **Hosted:** `https://oathbreaker.ai/mcp` (Streamable HTTP). Nothing to install. Add the URL and your app opens the browser to sign in (or sign up); no key to copy. An API key in a header still works.
 - **Local:** `npx -y oathbreaker-mcp` (stdio), for clients that start a command.
@@ -25,7 +25,7 @@ Calls are charged to your prepaid credit at the [standard token rates](https://o
 | `list_jobs` | The account's recent jobs. | Free |
 | `cancel_job` | Cancels a job: free while queued; once running, $3 plus the GPU time used, never more than the price. `get_job` shows the current fee. | Free, or $3 plus time |
 
-Defaults for `ask`: model `oathbreaker-glm-5.3-flash`, low reasoning effort, 4,096 output tokens, answer only. `oathbreaker-hy4.1-flash` reasons at length before every answer, so it gets 16,384 output tokens when a call names none.
+Defaults for `ask`: model `oathbreaker-glm-5.3-flash`, low reasoning effort, 4,096 output tokens, answer only. `oathbreaker-hy4.1-flash` reasons at length before every answer, so it gets 16,384 output tokens when a call names none; `oathbreaker-muse-glimmer-1.5` gets 8,192.
 
 **The Oathbreaker Cloud card.** In apps that support [MCP Apps](https://modelcontextprotocol.io/docs/extensions/apps) (Claude among them), `quote_abliteration`, `start_abliteration`, `get_job` and `cancel_job` also show an interactive card in the chat: the quote with its price, what computer runs the result at home and a Start button (which sends your yes to the agent, so the app's own approval still applies), then a live progress bar that refreshes itself every 20 seconds, and at the end the before-and-after scores, a one-paste setup command with a copy button (Ollama alone, or with Hermes Agent or OpenCode / OpenWork, one tab each), a download link for each file and, folded away, the command that downloads and checks them all. Other clients get the same information as text. The card's source is `ui/`; `npm run build:ui` bundles it into `src/ui/cloud-card-html.ts`.
 

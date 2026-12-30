@@ -11,7 +11,7 @@ export const DEFAULT_MAX_TOKENS = 4096;
  * answer could stop in the middle of the reasoning, so a call that names no
  * max_tokens gets this much room on them.
  */
-export const MODEL_MAX_TOKENS: Record<string, number> = { "oathbreaker-hy4.1-flash": 16_384 };
+export const MODEL_MAX_TOKENS: Record<string, number> = { "oathbreaker-hy4.1-flash": 16_384, "oathbreaker-muse-glimmer-1.5": 8_192 };
 export const defaultMaxTokens = (model: string) => MODEL_MAX_TOKENS[model] ?? DEFAULT_MAX_TOKENS;
 export const DEFAULT_EFFORT = "low" as const;
 /** Generations one API key may run at once through MCP. */
@@ -53,6 +53,7 @@ export const MODEL_NOTES: Record<string, string> = {
   "oathbreaker-kimi-k3.1-pro": "Most capable model for hard reasoning and agentic work; highest price.",
   "oathbreaker-qwen4-35b-a3b": "Lowest price; a light agent model for background, bulk and cheap tasks.",
   "oathbreaker-hy4.1-flash": "Tencent's December 2026 Hy4.1 Flash, for everyday knowledge work and frontend code at the lowest price; reasons before every answer. Text only.",
+  "oathbreaker-muse-glimmer-1.5": "Meta's December 2026 Muse Glimmer 1.5, built for agents and coding, at the lowest price; reasons before every answer. Reads images.",
 };
 
 export const EFFORTS = ["low", "high", "max"] as const;
