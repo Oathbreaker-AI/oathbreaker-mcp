@@ -51,11 +51,11 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@cloudflare/workers-oauth-provider": "1.4.2",
+    "@cloudflare/workers-oauth-provider": "1.5.0",
     "@cloudflare/workers-types": "^5.20261210.1",
-    "@modelcontextprotocol/client": "2.4.0",
+    "@modelcontextprotocol/client": "2.6.0",
     "@types/node": "^26.6.12",
-    "agents": "0.36.0",
+    "agents": "0.38.1",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2",
     "wrangler": "^4.173.1"
