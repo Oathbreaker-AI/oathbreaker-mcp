@@ -85,10 +85,11 @@ test("ask gives a model that reasons at length more room when max_tokens is left
   const { client, calls } = await connect({ apiKey: "ob_sk_test" });
   await client.callTool({ name: "ask", arguments: { prompt: "hi", model: "oathbreaker-hy4.1-flash" } });
   await client.callTool({ name: "ask", arguments: { prompt: "hi", model: "oathbreaker-hy4.1-flash", max_tokens: 500 } });
+  await client.callTool({ name: "ask", arguments: { prompt: "hi", model: "oathbreaker-muse-glimmer-1.5" } });
   const sent = calls.filter(call => call.url.endsWith("/v1/chat/completions")).map(call => call.body.max_tokens);
-  assert.deepEqual(sent, [16_384, 500]);
+  assert.deepEqual(sent, [16_384, 500, 8_192]);
   const { tools } = await client.listTools();
-  assert.match((tools.find(tool => tool.name === "ask")!.inputSchema as any).properties.max_tokens.description, /Default: 4096, or 16384 on oathbreaker-hy4\.1-flash\./);
+  assert.match((tools.find(tool => tool.name === "ask")!.inputSchema as any).properties.max_tokens.description, /Default: 4096, or 16384 on oathbreaker-hy4\.1-flash, or 8192 on oathbreaker-muse-glimmer-1\.5\./);
 });
 
 test("ask refuses an unknown or unavailable model before spending anything", async () => {

@@ -2,13 +2,13 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "ai.oathbreaker/oathbreaker",
   "title": "Oathbreaker",
-  "description": "Ask abliterated GLM, DeepSeek, Kimi, Qwen and Hy models: a second model for security and writing.",
+  "description": "Ask abliterated GLM, DeepSeek, Kimi, Qwen, Hy and Muse models: a second model for security work.",
   "websiteUrl": "https://oathbreaker.ai/agents/mcp",
   "repository": {
     "url": "https://github.com/Oathbreaker-AI/oathbreaker-mcp",
     "source": "github"
   },
-  "version": "1.4.1",
+  "version": "1.4.2",
   "remotes": [
     {
       "type": "streamable-http",
@@ -28,7 +28,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "oathbreaker-mcp",
-      "version": "1.4.1",
+      "version": "1.4.2",
       "transport": {
         "type": "stdio"
       },
